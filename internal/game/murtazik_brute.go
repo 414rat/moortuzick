@@ -1,0 +1,21 @@
+package game
+
+// The brute is the tallest and broadest kind. It keeps the original walking
+// animation, while ordinary murtaziks use a separate zombie arm/head pose.
+const (
+	bruteSpawnChancePercent  = 30
+	bruteSpeedMultiplier     = 0.5
+	bruteHeightMultiplier    = 1.2
+	bruteBodyWidthMultiplier = 2.0
+	bruteLimbWidthMultiplier = 1.7
+	bruteHeadSizeMultiplier  = 1.2
+	bruteShoulderSpread      = 5.0
+	bruteBellyRadius         = 11.0
+	bruteBellyPosition       = 0.35 // Fraction of the hip-to-shoulder distance.
+	bruteHalfWidth           = 32.0 // Includes the broad body and swinging arms.
+
+	bruteBaseDamage             = 200
+	bruteDamageVariationPercent = 10
+	bruteMinDamage              = bruteBaseDamage - bruteBaseDamage*bruteDamageVariationPercent/100
+	bruteMaxDamage              = bruteBaseDamage + bruteBaseDamage*bruteDamageVariationPercent/100
+)

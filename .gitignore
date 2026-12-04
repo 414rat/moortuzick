@@ -1,0 +1,17 @@
+# Build output and local Go caches.
+/bin/
+/dist/
+/.cache/
+*.exe
+*.test
+*.out
+
+# Local IDE configuration.
+/.idea/
+*.iml
+/go.work
+/go.work.sum
+
+# OS files.
+.DS_Store
+Thumbs.db

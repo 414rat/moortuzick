@@ -16,7 +16,7 @@ import (
 const (
 	Limit        = 10
 	NameMaxRunes = 24
-	fileVersion  = 1
+	fileVersion  = 3
 )
 
 var ErrNotQualified = errors.New("результат больше не входит в топ-10")
@@ -29,9 +29,11 @@ type Entry struct {
 }
 
 type savedData struct {
-	Version        int     `json:"version"`
-	LastPlayerName string  `json:"last_player_name"`
-	Entries        []Entry `json:"entries"`
+	Version                int     `json:"version"`
+	LastPlayerName         string  `json:"last_player_name"`
+	Entries                []Entry `json:"entries"`
+	LegacyDamageEntries    []Entry `json:"legacy_damage_entries,omitempty"`
+	LegacyKillCountEntries []Entry `json:"legacy_kill_count_entries,omitempty"`
 }
 
 type Store struct {
@@ -72,9 +74,20 @@ func (s *Store) load() error {
 	if err := json.Unmarshal(encoded, &data); err != nil {
 		return fmt.Errorf("формат рекордов: %w", err)
 	}
-	if data.Version != fileVersion {
+	switch data.Version {
+	case 1:
+		// Preserve previous scoring systems separately from damage-weighted kills.
+		// The migration reaches disk only with the next saved run.
+		data.LegacyDamageEntries = data.Entries
+		data.Entries = nil
+	case 2:
+		data.LegacyKillCountEntries = data.Entries
+		data.Entries = nil
+	case fileVersion:
+	default:
 		return fmt.Errorf("неподдерживаемая версия рекордов: %d", data.Version)
 	}
+	data.Version = fileVersion
 	data.LastPlayerName = NormalizeName(data.LastPlayerName)
 	valid := data.Entries[:0]
 	for _, entry := range data.Entries {
@@ -126,7 +139,9 @@ func (s *Store) Submit(name string, entry Entry) (int, error) {
 	entry.Name = name
 	candidate := savedData{
 		Version: fileVersion, LastPlayerName: name,
-		Entries: append(slices.Clone(s.data.Entries), entry),
+		Entries:                append(slices.Clone(s.data.Entries), entry),
+		LegacyDamageEntries:    slices.Clone(s.data.LegacyDamageEntries),
+		LegacyKillCountEntries: slices.Clone(s.data.LegacyKillCountEntries),
 	}
 	slices.SortStableFunc(candidate.Entries, compare)
 	candidate.Entries = candidate.Entries[:min(len(candidate.Entries), Limit)]

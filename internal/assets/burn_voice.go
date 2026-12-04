@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/binary"
+	"fmt"
 	"io"
 	"math"
 
@@ -11,8 +12,39 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/audio/wav"
 )
 
-// Lower the already deep spoken recordings further for the brute's voice.
-const BruteBurnVoicePitch = 0.75
+// Pitch multipliers also distinguish the three character types after synthesis.
+const (
+	OrdinaryBurnVoicePitch = 1.1
+	RunnerBurnVoicePitch   = 1.35
+	BruteBurnVoicePitch    = 0.75
+)
+
+type BurnVoice uint8
+
+const (
+	OrdinaryAI BurnVoice = iota
+	OrdinaryOI
+	OrdinaryUI
+	RunnerAH
+	RunnerScream
+	BruteOH
+	BruteUH
+)
+
+//go:embed audio/ordinary_ai.wav
+var ordinaryAIWAV []byte
+
+//go:embed audio/ordinary_oi.wav
+var ordinaryOIWAV []byte
+
+//go:embed audio/ordinary_ui.wav
+var ordinaryUIWAV []byte
+
+//go:embed audio/runner_ah.wav
+var runnerAHWAV []byte
+
+//go:embed audio/runner_scream.wav
+var runnerScreamWAV []byte
 
 //go:embed audio/brute_oh.wav
 var bruteOhWAV []byte
@@ -20,28 +52,41 @@ var bruteOhWAV []byte
 //go:embed audio/brute_uh.wav
 var bruteUhWAV []byte
 
-// BruteBurnVoicePCM decodes one bundled Russian interjection as stereo float32
-// PCM, lowering its pitch and matching the application's audio sample rate.
-func BruteBurnVoicePCM(sampleRate int, sayUh bool) ([]byte, error) {
-	data := bruteOhWAV
-	if sayUh {
-		data = bruteUhWAV
+var burnVoiceRecordings = [...]struct {
+	wav   []byte
+	pitch float64
+}{
+	OrdinaryAI:   {ordinaryAIWAV, OrdinaryBurnVoicePitch},
+	OrdinaryOI:   {ordinaryOIWAV, OrdinaryBurnVoicePitch},
+	OrdinaryUI:   {ordinaryUIWAV, OrdinaryBurnVoicePitch},
+	RunnerAH:     {runnerAHWAV, RunnerBurnVoicePitch},
+	RunnerScream: {runnerScreamWAV, RunnerBurnVoicePitch},
+	BruteOH:      {bruteOhWAV, BruteBurnVoicePitch},
+	BruteUH:      {bruteUhWAV, BruteBurnVoicePitch},
+}
+
+// BurnVoicePCM decodes a bundled Russian reaction as stereo float32 PCM,
+// applying its character's pitch and the application's audio sample rate.
+func BurnVoicePCM(sampleRate int, voice BurnVoice) ([]byte, error) {
+	if int(voice) >= len(burnVoiceRecordings) {
+		return nil, fmt.Errorf("unknown burn voice: %d", voice)
 	}
-	stream, err := wav.DecodeF32(bytes.NewReader(data))
+	recording := burnVoiceRecordings[voice]
+	stream, err := wav.DecodeF32(bytes.NewReader(recording.wav))
 	if err != nil {
 		return nil, err
 	}
-	voiceRate := int(float64(stream.SampleRate()) * BruteBurnVoicePitch)
+	voiceRate := int(float64(stream.SampleRate()) * recording.pitch)
 	pcm, err := io.ReadAll(audio.ResampleReaderF32(stream, stream.Length(), voiceRate, sampleRate))
 	if err != nil {
 		return nil, err
 	}
-	return prepareBruteVoicePCM(pcm, sampleRate), nil
+	return prepareBurnVoicePCM(pcm, sampleRate), nil
 }
 
 // Remove the synthesizer's long silent tail and bring each word to a clear,
 // consistent level above the fire ambience. Short fades keep the cuts clean.
-func prepareBruteVoicePCM(pcm []byte, sampleRate int) []byte {
+func prepareBurnVoicePCM(pcm []byte, sampleRate int) []byte {
 	read := func(offset int) float64 {
 		return float64(math.Float32frombits(binary.LittleEndian.Uint32(pcm[offset:])))
 	}

@@ -4,6 +4,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"moortuzick/internal/ui"
+	"moortuzick/internal/version"
 )
 
 type menuItem struct {
@@ -51,4 +52,5 @@ func (s *menuScreen) Draw(dst *ebiten.Image, theme *ui.Theme) {
 	theme.DrawHeader(dst, Title, "ГЛАВНОЕ МЕНЮ")
 	s.buttons.Draw(dst, theme)
 	theme.DrawHint(dst, "Мышь или ↑ / ↓ — выбор   •   Enter — открыть")
+	theme.DrawAppVersion(dst, version.Label())
 }

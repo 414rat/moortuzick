@@ -14,6 +14,15 @@ import (
 
 const PlayHeaderHeight = 54
 
+// DrawSupplyLabel identifies the reward while keeping it inside the play field.
+func (t *Theme) DrawSupplyLabel(dst *ebiten.Image, label string, centerX, y float64, ink color.NRGBA) {
+	width, height := text.Measure(label, t.hotkey, 0)
+	bounds := dst.Bounds()
+	x := max(float64(bounds.Min.X)+4, min(centerX-width/2, float64(bounds.Max.X)-width-4))
+	vector.FillRect(dst, float32(x-3), float32(y-1), float32(width+6), float32(height+2), color.NRGBA{R: 13, G: 21, B: 29, A: 220}, false)
+	drawText(dst, label, t.hotkey, x, y, ink)
+}
+
 func (t *Theme) DrawPlayHeader(dst *ebiten.Image, title string, healthPercent, survivalTime float64, score uint64) {
 	w := float32(dst.Bounds().Dx())
 	vector.FillRect(dst, 0, 0, w, PlayHeaderHeight, color.NRGBA{R: 13, G: 21, B: 29, A: 245}, false)

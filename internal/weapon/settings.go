@@ -9,18 +9,18 @@ const (
 	FlamethrowerReloadDuration = 50 * time.Millisecond
 
 	// Damage accounts for the full health variation: ordinary 180–220 HP,
-	// brute 450–550 HP. Three full machine-gun hits cover an ordinary target.
-	ShotgunDamage      = 220
-	MachineGunDamage   = 74
-	BazookaDamage      = 550
-	FlamethrowerDamage = 8 // Damage per burn pulse from one flame.
+	// brute 450–550 HP. Two full MG hits cover an ordinary, five cover a brute.
+	ShotgunDamage      = 550
+	MachineGunDamage   = 110
+	BazookaDamage      = 700
+	FlamethrowerDamage = 12 // Damage per burn pulse from one flame.
 
 	FlamethrowerBurnDuration = 8 * time.Second
 	FlamethrowerBurnInterval = 500 * time.Millisecond
 
-	// Logical pixels: the splash diameter matches an ordinary head at scale 1.
-	ShotgunSplashRadius    = 6.0
-	MachineGunSplashRadius = ShotgunSplashRadius / 3
+	// Independent radii in logical pixels; shotgun buffs preserve the MG's area.
+	ShotgunSplashRadius    = 8.0
+	MachineGunSplashRadius = 2.0
 
 	// Probability that the impact center stays exactly at the aimed point.
 	ShotgunAccuracy      = 0.95

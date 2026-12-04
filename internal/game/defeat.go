@@ -9,6 +9,7 @@ import (
 const (
 	maxPlayerHealth          = 1000
 	defeatTransitionDuration = 2 * time.Second
+	defeatResultHoldDuration = time.Second
 )
 
 func (s *playScreen) takeEscapeDamage(damage int) {
@@ -16,11 +17,19 @@ func (s *playScreen) takeEscapeDamage(damage int) {
 }
 
 func (s *playScreen) updateDefeat(delta float64) {
+	presentationDuration := max(0, defeatTransitionDuration.Seconds()) + max(0, defeatResultHoldDuration.Seconds())
+	s.defeatElapsed = min(presentationDuration, s.defeatElapsed+max(0, delta))
 	if defeatTransitionDuration <= 0 {
 		s.defeatProgress = 1
 		return
 	}
-	s.defeatProgress = min(1, s.defeatProgress+delta/defeatTransitionDuration.Seconds())
+	s.defeatProgress = min(1, s.defeatElapsed/defeatTransitionDuration.Seconds())
+}
+
+// Let the defeat animation and final result be seen before any record dialog.
+func (s *playScreen) defeatPresentationFinished() bool {
+	duration := max(0, defeatTransitionDuration.Seconds()) + max(0, defeatResultHoldDuration.Seconds())
+	return s.defeatProgress >= 1 && s.defeatElapsed+1e-9 >= duration
 }
 
 // Blend the original palette into red-only luminance. At the end, every

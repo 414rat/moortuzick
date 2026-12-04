@@ -1,0 +1,4 @@
+# Hooks must also work in clones with core.autocrlf enabled.
+*.sh text eol=lf
+.githooks/* text eol=lf
+internal/version/VERSION text eol=lf

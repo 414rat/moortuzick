@@ -85,8 +85,7 @@ func newRecordEntry(play *playScreen, store *records.Store, entry records.Entry,
 }
 
 func (s *recordEntryScreen) Update() action {
-	// The completed run stays frozen; only its defeat palette keeps fading.
-	s.play.updateDefeat(1 / float64(ebiten.TPS()))
+	// The run and its completed defeat palette stay frozen while entering a name.
 	previous := s.name.Value()
 	s.name.Update()
 	if s.name.Value() != previous {

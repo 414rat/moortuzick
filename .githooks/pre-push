@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+. ./scripts/version-common.sh
+
+while read -r local_ref local_oid remote_ref remote_oid; do
+    case "$remote_ref" in
+        refs/heads/*) ;;
+        *) continue ;;
+    esac
+    if zero_oid "$local_oid"; then
+        continue
+    fi
+    outgoing=$(git show "$local_oid:$version_file" 2>/dev/null) || {
+        printf 'The pushed commit has no application version. Use: sh scripts/push.sh %s\n' "$1" >&2
+        exit 1
+    }
+    outgoing_build=$(version_build "$outgoing") || {
+        printf 'Invalid outgoing application version: %s\n' "$outgoing" >&2
+        exit 1
+    }
+    previous_build=0
+    if ! zero_oid "$remote_oid"; then
+        if ! git cat-file -e "$remote_oid^{commit}" 2>/dev/null; then
+            printf 'Fetch %s before pushing so its application build can be checked.\n' "$1" >&2
+            exit 1
+        fi
+        if git cat-file -e "$remote_oid:$version_file" 2>/dev/null; then
+            previous=$(git show "$remote_oid:$version_file")
+            previous_build=$(version_build "$previous") || {
+                printf 'Invalid remote application version: %s\n' "$previous" >&2
+                exit 1
+            }
+        fi
+    fi
+    if [ "$outgoing_build" -le "$previous_build" ]; then
+        printf 'Application build must increase (%s <= %s). Use: sh scripts/push.sh %s\n' \
+            "$outgoing_build" "$previous_build" "$1" >&2
+        exit 1
+    fi
+done

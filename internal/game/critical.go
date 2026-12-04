@@ -6,11 +6,14 @@ import (
 )
 
 const (
-	criticalSeverChance   = 0.35
-	criticalBlastBase     = 0.01
-	criticalBlastScale    = 0.94
-	criticalFragmentSpeed = 90.0
-	criticalFragmentSpin  = 6.0
+	criticalSeverChance             = 0.7
+	criticalBlastBase               = 0.04
+	criticalBlastScale              = 0.95
+	criticalBlastResistance         = 0.75
+	criticalFragmentSpeed           = 90.0
+	criticalFragmentSpin            = 6.0
+	criticalBlastFragmentMultiplier = 2.5
+	criticalBlastSpinMultiplier     = 2.0
 )
 
 type severJoint uint8
@@ -60,9 +63,9 @@ func (r *ragdoll) applyCritical(hit damageHit, healthBefore int) {
 	}
 	overkill := max(0, float64(hit.damage)/float64(max(1, healthBefore))-1)
 	if hit.explosive {
-		// Small excess damage rarely breaks a joint; large overkill approaches 95%.
+		// A fatal blast can sever joints even at low overkill; large excess approaches 99%.
 		squared := overkill * overkill
-		chance := criticalBlastBase + criticalBlastScale*squared/(squared+2)
+		chance := criticalBlastBase + criticalBlastScale*squared/(squared+criticalBlastResistance)
 		for joint := severJoint(0); joint < severJointCount; joint++ {
 			if rand.Float64() < chance {
 				r.severed |= 1 << joint
@@ -85,14 +88,16 @@ func (r *ragdoll) applyCritical(hit damageHit, healthBefore int) {
 	}
 	if r.severed != 0 {
 		speed := criticalFragmentSpeed
+		spin := criticalFragmentSpin
 		if hit.explosive {
-			speed *= 1 + 0.4*min(overkill, 4)
+			speed *= criticalBlastFragmentMultiplier * (1 + 0.4*min(overkill, 4))
+			spin *= criticalBlastSpinMultiplier
 		}
-		r.scatterFragments(hit.position, speed)
+		r.scatterFragments(hit.position, speed, spin)
 	}
 }
 
-func (r *ragdoll) scatterFragments(impact bodyPoint, speed float64) {
+func (r *ragdoll) scatterFragments(impact bodyPoint, speed, spinLimit float64) {
 	// Connected components include every surviving support constraint.
 	parent := make([]ragdollJoint, len(r.nodes))
 	for i := range parent {
@@ -125,7 +130,7 @@ func (r *ragdoll) scatterFragments(impact bodyPoint, speed float64) {
 		center := bodyPoint{x: centers[root].x / mass, y: centers[root].y / mass}
 		angle := math.Atan2(center.y-impact.y, center.x-impact.x) + (rand.Float64()-0.5)*0.7
 		kick := speed * (0.8 + 0.4*rand.Float64()) / math.Sqrt(mass)
-		spin := (rand.Float64()*2 - 1) * criticalFragmentSpin
+		spin := (rand.Float64()*2 - 1) * spinLimit
 		for i := range r.nodes {
 			if find(ragdollJoint(i)) != ragdollJoint(root) {
 				continue

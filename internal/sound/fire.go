@@ -58,6 +58,9 @@ func (effect *loopEffect) pause() {
 // UpdateFireSounds keeps two independent loops running without restarting on
 // each shot: the gas jet follows the trigger, crackling follows active flames.
 func (effects *Effects) UpdateFireSounds(firing, burning bool, delta float64) {
+	if !effects.enabled || effects.effectsGain == 0 {
+		return
+	}
 	effects.flamethrower.update(firing, delta)
 	effects.fireCrackle.update(burning, delta)
 }
@@ -66,5 +69,5 @@ func (effects *Effects) UpdateFireSounds(firing, burning bool, delta float64) {
 func (effects *Effects) PauseFireSounds() {
 	effects.flamethrower.pause()
 	effects.fireCrackle.pause()
-	effects.PauseBruteBurnVoices()
+	effects.PauseBurnVoices()
 }

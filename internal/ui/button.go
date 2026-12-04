@@ -19,12 +19,14 @@ type ButtonGroup struct {
 	selected      int
 	hovered       int
 	pressed       int
+	released      int
+	pressCursor   image.Point
 	cursor        image.Point
 	cursorTracked bool
 }
 
 func NewButtonGroup(x, y, width, height, gap int, labels ...string) *ButtonGroup {
-	g := &ButtonGroup{hovered: -1, pressed: -1}
+	g := &ButtonGroup{hovered: -1, pressed: -1, released: -1}
 	for i, label := range labels {
 		top := y + i*(height+gap)
 		g.buttons = append(g.buttons, button{
@@ -49,6 +51,7 @@ func (g *ButtonGroup) UpdateMouse() int {
 }
 
 func (g *ButtonGroup) update(keyboard bool) int {
+	g.released = -1
 	if len(g.buttons) == 0 {
 		return -1
 	}
@@ -82,12 +85,14 @@ func (g *ButtonGroup) update(keyboard bool) int {
 
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		g.pressed = g.hovered
+		g.pressCursor = cursor
 		if g.hovered >= 0 {
 			g.selected = g.hovered
 		}
 	}
 	if inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft) {
 		pressed := g.pressed
+		g.released = pressed
 		g.pressed = -1
 		if pressed >= 0 && pressed == g.hovered {
 			return pressed

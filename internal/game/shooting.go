@@ -30,6 +30,10 @@ func (s *playScreen) shootAt(position image.Point, kind weapon.Kind) {
 		s.shootSplash(position, settings.Damage, settings.SplashRadius)
 		return
 	}
+	if s.hitSupplyAt(position, settings.Damage) {
+		s.spawnPointImpact(position, settings.Damage, false)
+		return
+	}
 	// Point weapons hit the topmost living figure under the cursor.
 	for i := len(s.moortuzicks) - 1; i >= 0; i-- {
 		walker := &s.moortuzicks[i]
@@ -54,6 +58,7 @@ func (s *playScreen) shootSplash(position image.Point, damage int, radius float6
 		}
 		s.applyShotDamage(i, hit)
 	}
+	s.damageSuppliesWithSplash(&splash, damage)
 	s.spawnSplashImpact(&splash, damage)
 }
 
@@ -61,9 +66,10 @@ func (s *playScreen) applyShotDamage(index int, hit damageHit) {
 	walker := &s.moortuzicks[index]
 	healthBefore := walker.health
 	walker.takeDamage(hit.damage)
-	// All weapons, splash victims and burn pulses share this scoring path.
-	s.score += uint64(healthBefore - walker.health)
-	if walker.health == 0 {
+	if healthBefore > 0 && walker.health == 0 {
+		// Bank all damage needed to kill this enemy only on death. Partial wounds
+		// and overkill award nothing extra, regardless of the weapon or burns.
+		s.score += uint64(walker.maxHealth)
 		s.ragdolls = append(s.ragdolls, newRagdoll(*walker, hit, healthBefore))
 		s.moortuzicks = slices.Delete(s.moortuzicks, index, index+1)
 	}

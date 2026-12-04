@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"math/rand/v2"
 	"time"
 )
@@ -12,10 +13,10 @@ const (
 
 	spawnIntervalStartMin = 2500 * time.Millisecond
 	spawnIntervalStartMax = 3500 * time.Millisecond
-	spawnIntervalFinalMin = time.Second
-	spawnIntervalFinalMax = 1500 * time.Millisecond
+	spawnIntervalFloorMin = 200 * time.Millisecond
+	spawnIntervalFloorMax = 350 * time.Millisecond
 
-	difficultyRampDuration = 5 * time.Minute
+	spawnIntervalHalfLife = 2 * time.Minute
 )
 
 // spawnDirector schedules additional walkers independently of replacements
@@ -45,13 +46,14 @@ func (d *spawnDirector) Update(delta float64, population int) bool {
 }
 
 func (d *spawnDirector) nextInterval() float64 {
-	progress := 1.0
-	if difficultyRampDuration > 0 {
-		progress = min(d.elapsed/difficultyRampDuration.Seconds(), 1)
+	factor := 0.0
+	if spawnIntervalHalfLife > 0 {
+		factor = math.Exp2(-max(0, d.elapsed) / spawnIntervalHalfLife.Seconds())
 	}
 	startMin, startMax := spawnIntervalStartMin.Seconds(), spawnIntervalStartMax.Seconds()
-	finalMin, finalMax := spawnIntervalFinalMin.Seconds(), spawnIntervalFinalMax.Seconds()
-	lower := startMin + (finalMin-startMin)*progress
-	upper := startMax + (finalMax-startMax)*progress
+	floorMin, floorMax := spawnIntervalFloorMin.Seconds(), spawnIntervalFloorMax.Seconds()
+	// The gap to the fastest tempo halves every two minutes; pressure keeps rising.
+	lower := floorMin + (startMin-floorMin)*factor
+	upper := floorMax + (startMax-floorMax)*factor
 	return lower + rand.Float64()*(upper-lower)
 }

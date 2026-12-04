@@ -48,6 +48,7 @@ func (s *playScreen) shootExplosion(position image.Point, maximum int) {
 		s.blood.spawnDrops(bloodCount, func() bodyPoint { return randomBodyPoint(regions) })
 		s.applyShotDamage(i, damageHit{damage: damage, position: center, explosive: true})
 	}
+	s.damageSuppliesInExplosion(center, maximum)
 }
 
 func explosionDamage(maximum int, distance, radius float64) int {

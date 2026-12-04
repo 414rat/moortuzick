@@ -32,6 +32,9 @@ const (
 	showRecords
 	recordSaved
 	toggleFullscreen
+	toggleSound
+	toggleRedBlood
+	audioVolumesChanged
 	quitGame
 )
 
@@ -42,11 +45,13 @@ type screen interface {
 
 // Game implements ebiten.Game and owns the currently active screen.
 type Game struct {
-	screen  screen
-	play    *playScreen
-	theme   *ui.Theme
-	sounds  *sound.Effects
-	records *records.Store
+	screen           screen
+	play             *playScreen
+	theme            *ui.Theme
+	sounds           *sound.Effects
+	records          *records.Store
+	preferences      preferences
+	preferencesDirty bool
 }
 
 var _ ebiten.Game = (*Game)(nil)
@@ -60,7 +65,17 @@ func New() (*Game, error) {
 	if err := store.Problem(); err != nil {
 		log.Printf("load records: %v", err)
 	}
-	return &Game{screen: newMenu(false), theme: ui.NewTheme(fonts), sounds: sound.NewEffects(), records: store}, nil
+	options, err := loadPreferences()
+	if err != nil {
+		log.Printf("load preferences: %v", err)
+	}
+	sounds := sound.NewEffects()
+	sounds.SetVolumes(float64(options.EffectsVolume)/100, float64(options.MusicVolume)/100)
+	sounds.SetEnabled(options.SoundEnabled)
+	return &Game{
+		screen: newMenu(false), theme: ui.NewTheme(fonts), sounds: sounds,
+		records: store, preferences: options,
+	}, nil
 }
 
 func (g *Game) canResume() bool {
@@ -74,7 +89,8 @@ func (g *Game) Update() error {
 	}
 
 	requested := g.screen.Update()
-	if play, ok := g.screen.(*playScreen); ok && play.health == 0 && !play.recordHandled {
+	if play, ok := g.screen.(*playScreen); ok && play.health == 0 &&
+		!play.recordHandled && play.defeatPresentationFinished() {
 		play.recordHandled = true
 		entry := records.Entry{Score: play.score, SurvivalSeconds: uint64(max(0, play.survivalTime) + 1e-6), PlayedAt: time.Now().UTC()}
 		g.records.Reload()
@@ -91,14 +107,14 @@ func (g *Game) Update() error {
 	case showMenu:
 		g.screen = newMenu(g.canResume())
 	case startGame:
-		g.play = newPlay(g.sounds)
+		g.play = newPlay(g.sounds, &g.preferences)
 		g.screen = g.play
 	case resumeGame:
 		if g.canResume() {
 			g.screen = g.play
 		}
 	case showSettings:
-		g.screen = newSettings()
+		g.screen = newSettings(&g.preferences)
 	case showRecords:
 		g.screen = newRecords(g.records, 0)
 	case recordSaved:
@@ -107,13 +123,43 @@ func (g *Game) Update() error {
 		}
 	case toggleFullscreen:
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
+	case toggleSound:
+		g.preferences.SoundEnabled = !g.preferences.SoundEnabled
+		g.sounds.SetEnabled(g.preferences.SoundEnabled)
+		g.savePreferences()
+	case toggleRedBlood:
+		g.preferences.RedBlood = !g.preferences.RedBlood
+		g.savePreferences()
+	case audioVolumesChanged:
+		g.sounds.SetVolumes(float64(g.preferences.EffectsVolume)/100, float64(g.preferences.MusicVolume)/100)
+		g.preferencesDirty = true
 	case quitGame:
-		g.sounds.PauseFireSounds()
+		if g.preferencesDirty {
+			g.savePreferences()
+		}
+		g.sounds.SetEnabled(false)
 		return ebiten.Termination
 	}
+	// Preview dragging immediately; write once on release or when leaving settings.
+	if _, settingsOpen := g.screen.(*settingsScreen); g.preferencesDirty &&
+		(!settingsOpen || !ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)) {
+		g.savePreferences()
+	}
+	g.sounds.UpdateMusic(ebiten.IsFocused(), 1/float64(ebiten.TPS()))
 	g.updateFireSounds()
 	g.updateCursor()
 	return nil
+}
+
+func (g *Game) savePreferences() {
+	err := g.preferences.save()
+	g.preferencesDirty = false
+	if err != nil {
+		log.Printf("save preferences: %v", err)
+	}
+	if settings, ok := g.screen.(*settingsScreen); ok {
+		settings.saveFailed = err != nil
+	}
 }
 
 func (g *Game) updateFireSounds() {

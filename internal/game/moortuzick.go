@@ -14,7 +14,7 @@ const (
 	moortuzickMinScale   = 0.9
 	moortuzickMaxScale   = 1.0
 
-	moortuzickBaseDamage             = 100
+	moortuzickBaseDamage             = 70
 	moortuzickDamageVariationPercent = 10
 	moortuzickMinDamage              = moortuzickBaseDamage - moortuzickBaseDamage*moortuzickDamageVariationPercent/100
 	moortuzickMaxDamage              = moortuzickBaseDamage + moortuzickBaseDamage*moortuzickDamageVariationPercent/100

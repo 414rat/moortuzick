@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/colorm"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
@@ -23,6 +24,18 @@ const (
 	bloodStainSpread = 1.8
 	bloodMaxLifetime = 6 * time.Second
 )
+
+// Keep the cached stains green and transform only their display, so changing
+// the preference also recolors old stains without changing the wet map.
+var redBloodColors = func() colorm.ColorM {
+	var colors colorm.ColorM
+	colors.SetElement(0, 0, 0)
+	colors.SetElement(0, 1, 1)
+	colors.SetElement(1, 0, 0.5)
+	colors.SetElement(1, 1, 0)
+	colors.SetElement(2, 2, 0.5)
+	return colors
+}()
 
 type bloodDrop struct {
 	position, velocity bodyPoint
@@ -49,10 +62,10 @@ func (blood *bloodState) spawnDrops(count int, origin func() bodyPoint) {
 		blood.drops = blood.drops[excess:]
 	}
 	palette := [...]color.NRGBA{
-		{R: 74, G: 205, B: 36, A: 255},
-		{R: 98, G: 230, B: 48, A: 255},
-		{R: 48, G: 165, B: 25, A: 255},
-		{R: 116, G: 213, B: 42, A: 255},
+		{R: 100, G: 245, B: 50, A: 255},
+		{R: 132, G: 255, B: 72, A: 255},
+		{R: 80, G: 225, B: 40, A: 255},
+		{R: 150, G: 250, B: 60, A: 255},
 	}
 	for i := 0; i < count; i++ {
 		angle := rand.Float64() * 2 * math.Pi
@@ -130,7 +143,13 @@ func (blood *bloodState) deposit(drop bloodDrop, platformIndex int, platform ima
 	radius := drop.radius * bloodStainSpread
 	left := max(0, platform.Min.X, int(math.Floor(drop.position.x-radius)))
 	right := min(Width, platform.Max.X, int(math.Ceil(drop.position.x+radius)))
-	ink := color.NRGBA{R: drop.tint.R / 4 * 3, G: drop.tint.G / 4 * 3, B: drop.tint.B / 4 * 3, A: 240}
+	// Settled blood keeps 95% of the drop's brightness and stays fully opaque.
+	ink := color.NRGBA{
+		R: drop.tint.R - drop.tint.R/20,
+		G: drop.tint.G - drop.tint.G/20,
+		B: drop.tint.B - drop.tint.B/20,
+		A: 255,
+	}
 	for x := left; x < right; x++ {
 		reach := 1 - math.Abs(float64(x)+0.5-drop.position.x)/radius
 		if reach <= 0 || blood.wet[platformIndex][x] {
@@ -141,17 +160,25 @@ func (blood *bloodState) deposit(drop bloodDrop, platformIndex int, platform ima
 	}
 }
 
-func (blood *bloodState) Draw(dst *ebiten.Image) {
+func (blood *bloodState) Draw(dst *ebiten.Image, redBlood bool) {
 	if blood.layer != nil {
-		dst.DrawImage(blood.layer, nil)
+		if redBlood {
+			colorm.DrawImage(dst, blood.layer, redBloodColors, nil)
+		} else {
+			dst.DrawImage(blood.layer, nil)
+		}
 	}
 	for i := range blood.drops {
 		drop := &blood.drops[i]
+		tint := drop.tint
+		if redBlood {
+			tint.R, tint.G, tint.B = tint.G, tint.R/2, tint.B/2
+		}
 		x, y, radius := float32(drop.position.x), float32(drop.position.y), float32(drop.radius)
 		if drop.dripping {
-			vector.StrokeLine(dst, x, y-3*radius, x, y, 2*radius, drop.tint, true)
+			vector.StrokeLine(dst, x, y-3*radius, x, y, 2*radius, tint, true)
 		} else {
-			vector.FillCircle(dst, x, y, radius, drop.tint, true)
+			vector.FillCircle(dst, x, y, radius, tint, true)
 		}
 	}
 }

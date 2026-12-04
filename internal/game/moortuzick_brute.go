@@ -18,7 +18,7 @@ const (
 	bruteStandingHeight = (moortuzickHipHeight+moortuzickTorsoLength+moortuzickNeckLength+moortuzickHeadOffset)*bruteHeightMultiplier +
 		moortuzickHeadRadius*bruteHeadSizeMultiplier + moortuzickFootWidth*bruteLimbWidthMultiplier/2
 
-	bruteBaseDamage             = 200
+	bruteBaseDamage             = 140
 	bruteDamageVariationPercent = 10
 	bruteMinDamage              = bruteBaseDamage - bruteBaseDamage*bruteDamageVariationPercent/100
 	bruteMaxDamage              = bruteBaseDamage + bruteBaseDamage*bruteDamageVariationPercent/100

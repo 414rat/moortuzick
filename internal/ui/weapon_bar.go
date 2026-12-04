@@ -86,7 +86,7 @@ func (bar *WeaponBar) Draw(dst *ebiten.Image, theme *Theme, ammo *weapon.AmmoSto
 
 	drawText(dst, "ОРУЖИЕ", theme.hotkey, float64(b.Min.X+24), float64(b.Min.Y+32), muted)
 	drawText(dst, bar.Selected().String(), theme.button, float64(b.Min.X+24), float64(b.Min.Y+56), foreground)
-	drawText(dst, "Боезапас: "+strconv.Itoa(ammo.Remaining(bar.Selected())), theme.small, float64(b.Min.X+24), float64(b.Min.Y+96), accent)
+	drawText(dst, "Боезапас: "+strconv.Itoa(ammo.Remaining(bar.Selected()))+" / "+strconv.Itoa(bar.Selected().MaxAmmo()), theme.small, float64(b.Min.X+24), float64(b.Min.Y+96), accent)
 	drawText(dst, "1–4", theme.hud, float64(b.Max.X-216), float64(b.Min.Y+32), foreground)
 	drawText(dst, "сменить оружие", theme.small, float64(b.Max.X-216), float64(b.Min.Y+61), muted)
 	drawText(dst, "или щёлкните мышью", theme.small, float64(b.Max.X-216), float64(b.Min.Y+83), muted)
@@ -123,7 +123,7 @@ func (bar *WeaponBar) drawSlot(dst *ebiten.Image, theme *Theme, index int, bound
 	vector.FillRect(dst, x+2, y+2, size-4, size-4, fill, false)
 	vector.FillRect(dst, x+8, y+8, 19, 19, background, false)
 	centerText(dst, strconv.Itoa(index+1), theme.hotkey, float64(x+17.5), float64(y+17.5), accent)
-	count := "×" + strconv.Itoa(ammo)
+	count := "×" + strconv.Itoa(ammo) + "/" + strconv.Itoa(kind.MaxAmmo())
 	countWidth, _ := text.Measure(count, theme.hotkey, 0)
 	drawText(dst, count, theme.hotkey, float64(bounds.Max.X-8)-countWidth, float64(bounds.Min.Y+10), label)
 	options := &ebiten.DrawImageOptions{}

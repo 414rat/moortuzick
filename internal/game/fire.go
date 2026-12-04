@@ -18,7 +18,7 @@ const (
 	flameHeatRadius    = 8.0
 	flameGroundSpacing = 6.0
 	flameMinScale      = 1.0
-	flameMaxScale      = 3.0
+	flameMaxScale      = 4.5
 	// Area density doubles when the previous spacing is divided by sqrt(2).
 	flameBodySpacing   = 1.6 * moortuzickHeadRadius / math.Sqrt2
 	flameCollisionStep = 1.5
@@ -60,11 +60,13 @@ func (s *playScreen) shootFlame(position image.Point, settings weapon.Settings) 
 		damage: settings.Damage, phase: rand.Float64() * 2 * math.Pi,
 		initialScale: flameMinScale + rand.Float64()*(flameMaxScale-flameMinScale),
 	}
-	for i := len(s.moortuzicks) - 1; i >= 0; i-- {
-		walker := &s.moortuzicks[i]
-		if section, hit := walker.hitSection(position); hit {
-			s.attachFlame(&fire, walker, section, fire.position)
-			break
+	if !s.hitSupplyAt(position, settings.Damage) {
+		for i := len(s.moortuzicks) - 1; i >= 0; i-- {
+			walker := &s.moortuzicks[i]
+			if section, hit := walker.hitSection(position); hit {
+				s.attachFlame(&fire, walker, section, fire.position)
+				break
+			}
 		}
 	}
 	if fire.targetID == 0 {

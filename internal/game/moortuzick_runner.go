@@ -12,7 +12,7 @@ const (
 	runnerLimbWidthMultiplier = 0.6
 	runnerHeadSizeMultiplier  = 0.9
 
-	runnerBaseDamage             = 50
+	runnerBaseDamage             = 35
 	runnerDamageVariationPercent = 10
 	runnerMinDamage              = runnerBaseDamage - runnerBaseDamage*runnerDamageVariationPercent/100
 	runnerMaxDamage              = runnerBaseDamage + runnerBaseDamage*runnerDamageVariationPercent/100

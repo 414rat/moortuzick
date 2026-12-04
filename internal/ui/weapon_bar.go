@@ -78,7 +78,7 @@ func (bar *WeaponBar) Update() {
 	}
 }
 
-func (bar *WeaponBar) Draw(dst *ebiten.Image, theme *Theme, ammo *weapon.AmmoStock) {
+func (bar *WeaponBar) Draw(dst *ebiten.Image, theme *Theme, ammo *weapon.AmmoStock, firing *weapon.FiringState) {
 	b := bar.bounds
 	vector.FillRect(dst, float32(b.Min.X), float32(b.Min.Y), float32(b.Dx()), float32(b.Dy()), background, false)
 	vector.FillRect(dst, float32(b.Min.X), float32(b.Min.Y), float32(b.Dx()), 2, accent, false)
@@ -90,14 +90,18 @@ func (bar *WeaponBar) Draw(dst *ebiten.Image, theme *Theme, ammo *weapon.AmmoSto
 	drawText(dst, "1–4", theme.hud, float64(b.Max.X-216), float64(b.Min.Y+32), foreground)
 	drawText(dst, "сменить оружие", theme.small, float64(b.Max.X-216), float64(b.Min.Y+61), muted)
 	drawText(dst, "или щёлкните мышью", theme.small, float64(b.Max.X-216), float64(b.Min.Y+83), muted)
+	drawText(dst, "ЛКМ — стрелять", theme.small, float64(b.Max.X-216), float64(b.Min.Y+111), accent)
 
 	for i, bounds := range bar.slots {
-		bar.drawSlot(dst, theme, i, bounds, ammo.Remaining(weapon.Kind(i)))
+		kind := weapon.Kind(i)
+		bar.drawSlot(dst, theme, i, bounds, ammo.Remaining(kind), firing.ReloadRemaining(kind), firing.ReloadProgress(kind))
 	}
 }
 
-func (bar *WeaponBar) drawSlot(dst *ebiten.Image, theme *Theme, index int, bounds image.Rectangle, ammo int) {
-	selected := weapon.Kind(index) == bar.selected
+func (bar *WeaponBar) drawSlot(dst *ebiten.Image, theme *Theme, index int, bounds image.Rectangle, ammo int, reloadRemaining, reloadProgress float64) {
+	kind := weapon.Kind(index)
+	animateReload := kind.Settings().AnimateReload
+	selected := kind == bar.selected
 	fill, outline, label := panel, border, foreground
 	iconVariant := 0
 	if index == bar.hovered {
@@ -124,6 +128,35 @@ func (bar *WeaponBar) drawSlot(dst *ebiten.Image, theme *Theme, index int, bound
 	drawText(dst, count, theme.hotkey, float64(bounds.Max.X-8)-countWidth, float64(bounds.Min.Y+10), label)
 	options := &ebiten.DrawImageOptions{}
 	options.GeoM.Translate(float64(bounds.Min.X+10), float64(bounds.Min.Y+29))
+	if ammo == 0 {
+		options.ColorScale.ScaleAlpha(0.25)
+	} else if animateReload && reloadRemaining > 0 {
+		options.ColorScale.ScaleAlpha(float32(0.25 + 0.75*reloadProgress))
+	}
 	dst.DrawImage(bar.icons[index][iconVariant], options)
-	centerText(dst, weapon.Kind(index).String(), theme.slot, float64(bounds.Min.X+50), float64(bounds.Min.Y+83), label)
+	centerText(dst, kind.String(), theme.slot, float64(bounds.Min.X+50), float64(bounds.Min.Y+83), label)
+	drawWeaponReadiness(dst, theme, bounds, ammo, reloadRemaining, reloadProgress, animateReload)
+}
+
+func drawWeaponReadiness(dst *ebiten.Image, theme *Theme, bounds image.Rectangle, ammo int, remaining, progress float64, animateReload bool) {
+	ink := color.NRGBA{R: 76, G: 210, B: 102, A: 255}
+	if ammo == 0 {
+		ink = color.NRGBA{R: 232, G: 65, B: 56, A: 255}
+		progress = 0
+	} else if animateReload && remaining > 0 {
+		ink = accent
+	}
+	x, y := float32(bounds.Min.X), float32(bounds.Min.Y)
+	if animateReload {
+		const inset, trackHeight = float32(8), float32(3)
+		trackWidth := float32(bounds.Dx()) - 2*inset
+		vector.FillRect(dst, x+inset, y+93, trackWidth, trackHeight, background, false)
+		if progress > 0 {
+			vector.FillRect(dst, x+inset, y+93, trackWidth*float32(progress), trackHeight, ink, false)
+		}
+	}
+	if ammo == 0 {
+		vector.FillRect(dst, x+19, y+39, 62, 20, background, false)
+		centerText(dst, "ПУСТО", theme.hotkey, float64(x+50), float64(y+49), ink)
+	}
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"murtazik/internal/assets"
+	"murtazik/internal/sound"
 	"murtazik/internal/ui"
 )
 
@@ -38,6 +39,7 @@ type Game struct {
 	screen screen
 	play   *playScreen
 	theme  *ui.Theme
+	sounds *sound.Effects
 }
 
 var _ ebiten.Game = (*Game)(nil)
@@ -47,7 +49,7 @@ func New() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Game{screen: newMenu(false), theme: ui.NewTheme(fonts)}, nil
+	return &Game{screen: newMenu(false), theme: ui.NewTheme(fonts), sounds: sound.NewEffects()}, nil
 }
 
 func (g *Game) canResume() bool {
@@ -64,7 +66,7 @@ func (g *Game) Update() error {
 	case showMenu:
 		g.screen = newMenu(g.canResume())
 	case startGame:
-		g.play = newPlay()
+		g.play = newPlay(g.sounds)
 		g.screen = g.play
 	case resumeGame:
 		if g.canResume() {

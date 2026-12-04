@@ -18,6 +18,11 @@ const (
 	murtazikDamageVariationPercent = 10
 	murtazikMinDamage              = murtazikBaseDamage - murtazikBaseDamage*murtazikDamageVariationPercent/100
 	murtazikMaxDamage              = murtazikBaseDamage + murtazikBaseDamage*murtazikDamageVariationPercent/100
+
+	murtazikBaseHealth             = 200
+	murtazikHealthVariationPercent = 10
+	murtazikMinHealth              = murtazikBaseHealth - murtazikBaseHealth*murtazikHealthVariationPercent/100
+	murtazikMaxHealth              = murtazikBaseHealth + murtazikBaseHealth*murtazikHealthVariationPercent/100
 )
 
 type murtazikKind uint8
@@ -28,7 +33,7 @@ const (
 	bruteMurtazik
 )
 
-// Every murtazik owns its type, movement, damage, appearance, and gait phase.
+// Every murtazik owns its type, movement, health, damage, appearance, and gait phase.
 type murtazik struct {
 	kind        murtazikKind
 	x           float64
@@ -36,6 +41,8 @@ type murtazik struct {
 	direction   float64 // +1 walks right, -1 walks left.
 	speed       float64 // Logical pixels per second.
 	damage      int     // Hit points, sampled once when this walker spawns.
+	health      int     // Current hit points; starts at the individual maximum.
+	maxHealth   int     // Hit points, sampled once when this walker spawns.
 	scale       float64
 	phase       float64 // One complete walking cycle, in [0, 1).
 	tint        color.NRGBA
@@ -55,20 +62,26 @@ func (a *arena) spawnMurtazik() murtazik {
 	}
 	speed := murtazikMinSpeed + rand.Float64()*(murtazikMaxSpeed-murtazikMinSpeed)
 	minDamage, maxDamage := murtazikMinDamage, murtazikMaxDamage
+	minHealth, maxHealth := murtazikMinHealth, murtazikMaxHealth
 	switch kind {
 	case runnerMurtazik:
 		speed *= runnerSpeedMultiplier
 		minDamage, maxDamage = runnerMinDamage, runnerMaxDamage
+		minHealth, maxHealth = runnerMinHealth, runnerMaxHealth
 	case bruteMurtazik:
 		speed *= bruteSpeedMultiplier
 		minDamage, maxDamage = bruteMinDamage, bruteMaxDamage
+		minHealth, maxHealth = bruteMinHealth, bruteMaxHealth
 	}
+	fullHealth := minHealth + rand.IntN(maxHealth-minHealth+1)
 	walker := murtazik{
 		kind:      kind,
 		groundY:   float64(platform.Min.Y),
 		direction: 1,
 		speed:     speed,
 		damage:    minDamage + rand.IntN(maxDamage-minDamage+1),
+		health:    fullHealth,
+		maxHealth: fullHealth,
 		scale:     murtazikMinScale + rand.Float64()*(murtazikMaxScale-murtazikMinScale),
 		phase:     rand.Float64(),
 		tint:      randomMurtazikTint(kind),

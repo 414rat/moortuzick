@@ -17,6 +17,11 @@ const (
 	runnerMinDamage              = runnerBaseDamage - runnerBaseDamage*runnerDamageVariationPercent/100
 	runnerMaxDamage              = runnerBaseDamage + runnerBaseDamage*runnerDamageVariationPercent/100
 
+	runnerBaseHealth             = 100
+	runnerHealthVariationPercent = 10
+	runnerMinHealth              = runnerBaseHealth - runnerBaseHealth*runnerHealthVariationPercent/100
+	runnerMaxHealth              = runnerBaseHealth + runnerBaseHealth*runnerHealthVariationPercent/100
+
 	runnerHipHeight             = 20.0
 	runnerBodyBob               = 1.2
 	runnerTorsoLeanDegrees      = 35.0

@@ -14,7 +14,7 @@ const (
 func (kind Kind) String() string {
 	switch kind {
 	case Shotgun:
-		return "Ружьё"
+		return "Дробовик"
 	case MachineGun:
 		return "Пулемёт"
 	case Bazooka:

@@ -7,6 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/colorm"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
+	"murtazik/internal/sound"
 	"murtazik/internal/ui"
 	"murtazik/internal/weapon"
 )
@@ -16,18 +17,23 @@ type playScreen struct {
 	arena          arena
 	weapons        *ui.WeaponBar
 	ammo           weapon.AmmoStock
+	firing         weapon.FiringState
+	sounds         *sound.Effects
 	murtaziks      []murtazik
+	ragdolls       []ragdoll
+	wallChips      []wallChip
 	spawns         spawnDirector
 	health         int
 	defeatProgress float64
 	scene          *ebiten.Image
 }
 
-func newPlay() *playScreen {
+func newPlay(sounds *sound.Effects) *playScreen {
 	s := &playScreen{
 		arena:     newArena(),
 		weapons:   ui.NewWeaponBar(image.Rect(0, arenaHeight, Width, Height)),
 		ammo:      weapon.NewAmmoStock(),
+		sounds:    sounds,
 		murtaziks: make([]murtazik, min(initialMurtazikCount, maxMurtazikCount), maxMurtazikCount),
 		spawns:    newSpawnDirector(),
 		health:    maxPlayerHealth,
@@ -49,6 +55,16 @@ func (s *playScreen) Update() action {
 		return noAction
 	}
 	s.weapons.Update()
+	s.firing.Update(delta)
+	if position, aiming := s.aimPosition(); aiming && ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) {
+		kind := s.weapons.Selected()
+		if s.firing.TryFire(kind, &s.ammo) {
+			s.sounds.PlayShot(kind)
+			s.shootAt(position, kind.Settings().Damage)
+		}
+	}
+	s.updateRagdolls(delta)
+	s.updateWallChips(delta)
 	for i := range s.murtaziks {
 		walker := &s.murtaziks[i]
 		walker.Update(delta)
@@ -73,15 +89,21 @@ func (s *playScreen) Draw(dst *ebiten.Image, theme *ui.Theme) {
 	// affects the arena, walkers, health bar, and weapon icons together.
 	s.scene.Clear()
 	s.arena.Draw(s.scene)
+	field := s.scene.SubImage(playFieldBounds()).(*ebiten.Image)
+	for i := range s.wallChips {
+		s.wallChips[i].Draw(field)
+	}
+	for i := range s.ragdolls {
+		s.ragdolls[i].Draw(field)
+	}
 	for i := range s.murtaziks {
 		s.murtaziks[i].Draw(s.scene)
 	}
 	if position, visible := s.aimPosition(); visible {
-		field := s.scene.SubImage(playFieldBounds()).(*ebiten.Image)
 		ui.DrawCrosshair(field, position)
 	}
 	theme.DrawPlayHeader(s.scene, Title, float64(s.health)*100/float64(maxPlayerHealth))
-	s.weapons.Draw(s.scene, theme, &s.ammo)
+	s.weapons.Draw(s.scene, theme, &s.ammo, &s.firing)
 	if s.health > 0 {
 		dst.DrawImage(s.scene, nil)
 		return

@@ -10,42 +10,34 @@ import (
 
 func (m *murtazik) Draw(dst *ebiten.Image) {
 	pose := m.pose()
-	back := shadeMurtazik(m.tint, 0.62)
-	joints, face := m.detailColors()
-	bodyWidth, limbWidth, headSize := 1.0, 1.0, 1.0
-	switch m.kind {
-	case runnerMurtazik:
-		bodyWidth, limbWidth, headSize = runnerBodyWidthMultiplier, runnerLimbWidthMultiplier, runnerHeadSizeMultiplier
-	case bruteMurtazik:
-		bodyWidth, limbWidth, headSize = bruteBodyWidthMultiplier, bruteLimbWidthMultiplier, bruteHeadSizeMultiplier
-	}
-
 	shadowScale := m.geometryScale()
 	vector.FillRect(dst, float32(m.x-11*shadowScale), float32(m.groundY+1), float32(22*shadowScale), 2, color.NRGBA{A: 90}, false)
-	m.drawLimb(dst, pose.backLeg, back, back, limbWidth)
-	m.drawBone(dst, pose.backLeg.tip, pose.backToe, 3*limbWidth, back)
-	m.drawLimb(dst, pose.backArm, back, back, limbWidth)
-	m.drawDot(dst, pose.backArm.tip, 2*limbWidth, back)
+	m.drawPose(dst, pose)
+	_, _, headSize := m.bodyProportions()
+	m.drawHealthBar(dst, pose.head, headSize)
+}
 
-	// A small capsule torso and round head keep the figure schematic.
-	m.drawBone(dst, pose.hip, pose.shoulder, 7*bodyWidth, m.tint)
-	m.drawDot(dst, pose.hip, 3.5*bodyWidth, m.tint)
-	m.drawDot(dst, pose.shoulder, 3.5*bodyWidth, m.tint)
-	if m.kind == bruteMurtazik {
-		belly := bodyPoint{
-			x: pose.hip.x + (pose.shoulder.x-pose.hip.x)*bruteBellyPosition,
-			y: pose.hip.y + (pose.shoulder.y-pose.hip.y)*bruteBellyPosition,
+// drawPose renders just the figure, also allowing a falling ragdoll to supply
+// its physics pose without a platform shadow or a health bar.
+func (m *murtazik) drawPose(dst *ebiten.Image, pose murtazikPose) {
+	back := shadeMurtazik(m.tint, 0.62)
+	joints, face := m.detailColors()
+	_, _, headSize := m.bodyProportions()
+
+	m.visitBody(pose, func(part bodyPart) {
+		ink := m.tint
+		switch part.ink {
+		case rearBodyInk:
+			ink = back
+		case jointBodyInk:
+			ink = joints
 		}
-		m.drawDot(dst, belly, bruteBellyRadius, m.tint)
-	}
-	m.drawBone(dst, pose.shoulder, pose.neck, 3*limbWidth, m.tint)
-	m.drawBone(dst, pose.neck, pose.head, 3*limbWidth, m.tint)
-	m.drawDot(dst, pose.head, 6*headSize, m.tint)
-
-	m.drawLimb(dst, pose.frontLeg, m.tint, joints, limbWidth)
-	m.drawBone(dst, pose.frontLeg.tip, pose.frontToe, 3*limbWidth, m.tint)
-	m.drawLimb(dst, pose.frontArm, m.tint, joints, limbWidth)
-	m.drawDot(dst, pose.frontArm.tip, 2*limbWidth, m.tint)
+		if part.from == part.to {
+			m.drawDot(dst, part.from, part.radius, ink)
+		} else {
+			m.drawBone(dst, part.from, part.to, 2*part.radius, ink)
+		}
+	})
 
 	faceScale := headSize * m.scale / m.geometryScale()
 	faceCos, faceSin := math.Cos(pose.headTilt), math.Sin(pose.headTilt)
@@ -58,14 +50,6 @@ func (m *murtazik) Draw(dst *ebiten.Image) {
 	m.drawDot(dst, facePoint(1, -1), 0.9*headSize, face)
 	m.drawDot(dst, facePoint(4, -1), 0.9*headSize, face)
 	m.drawBone(dst, facePoint(2, 2.8), facePoint(4.5, 2.8), headSize, face)
-}
-
-func (m *murtazik) drawLimb(dst *ebiten.Image, limb limbPose, ink, joint color.Color, thickness float64) {
-	m.drawBone(dst, limb.root, limb.joint, 2.8*thickness, ink)
-	m.drawBone(dst, limb.joint, limb.tip, 2.6*thickness, ink)
-	m.drawDot(dst, limb.root, 1.8*thickness, ink)
-	m.drawDot(dst, limb.joint, 1.8*thickness, joint)
-	m.drawDot(dst, limb.tip, 1.4*thickness, ink)
 }
 
 func (m *murtazik) drawBone(dst *ebiten.Image, from, to bodyPoint, width float64, clr color.Color) {

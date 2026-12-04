@@ -18,4 +18,9 @@ const (
 	bruteDamageVariationPercent = 10
 	bruteMinDamage              = bruteBaseDamage - bruteBaseDamage*bruteDamageVariationPercent/100
 	bruteMaxDamage              = bruteBaseDamage + bruteBaseDamage*bruteDamageVariationPercent/100
+
+	bruteBaseHealth             = 500
+	bruteHealthVariationPercent = 10
+	bruteMinHealth              = bruteBaseHealth - bruteBaseHealth*bruteHealthVariationPercent/100
+	bruteMaxHealth              = bruteBaseHealth + bruteBaseHealth*bruteHealthVariationPercent/100
 )

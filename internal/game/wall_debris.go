@@ -1,7 +1,6 @@
 package game
 
 import (
-	"image"
 	"image/color"
 	"math"
 	"math/rand/v2"
@@ -12,10 +11,7 @@ import (
 )
 
 const (
-	wallChipBaseCount         = 4
-	wallChipDamagePerParticle = 12
-	wallChipMaxPerImpact      = 64
-	wallChipMaxActive         = 512
+	wallChipMaxActive = 512
 
 	wallChipGravity    = 720.0 // Logical pixels per second squared.
 	wallChipMinSpeed   = 60.0
@@ -37,12 +33,11 @@ type wallChip struct {
 	tint               color.NRGBA
 }
 
-func (s *playScreen) spawnWallChips(position image.Point, damage int) {
-	if damage <= 0 {
+func (s *playScreen) spawnWallChips(count int, origin func() bodyPoint) {
+	if count <= 0 {
 		return
 	}
-	count := wallChipBaseCount + (damage+wallChipDamagePerParticle-1)/wallChipDamagePerParticle
-	count = min(count, wallChipMaxPerImpact, wallChipMaxActive)
+	count = min(count, wallChipMaxActive)
 	if excess := len(s.wallChips) + count - wallChipMaxActive; excess > 0 {
 		// Keep the newest impacts visible during sustained fire.
 		s.wallChips = s.wallChips[excess:]
@@ -54,18 +49,23 @@ func (s *playScreen) spawnWallChips(position image.Point, damage int) {
 		{R: 88, G: 109, B: 119, A: 255},
 	}
 	for i := 0; i < count; i++ {
-		angle := rand.Float64() * 2 * math.Pi
-		speed := wallChipMinSpeed + rand.Float64()*(wallChipMaxSpeed-wallChipMinSpeed)
-		s.wallChips = append(s.wallChips, wallChip{
-			position: bodyPoint{x: float64(position.X), y: float64(position.Y)},
-			velocity: bodyPoint{x: math.Cos(angle) * speed, y: math.Sin(angle)*speed - wallChipUpwardBias},
-			size:     wallChipMinSize + rand.Float64()*(wallChipMaxSize-wallChipMinSize),
-			stretch:  0.6 + rand.Float64()*0.4,
-			angle:    rand.Float64() * 2 * math.Pi,
-			spin:     (rand.Float64()*2 - 1) * wallChipMaxSpin,
-			lifetime: wallChipMinLife.Seconds() + rand.Float64()*(wallChipMaxLife-wallChipMinLife).Seconds(),
-			tint:     palette[rand.IntN(len(palette))],
-		})
+		s.wallChips = append(s.wallChips, newWallChip(origin(), 1, palette[rand.IntN(len(palette))]))
+	}
+}
+
+// Sparks reuse this particle's geometry, movement, rotation, fade and culling.
+func newWallChip(position bodyPoint, speedMultiplier float64, tint color.NRGBA) wallChip {
+	angle := rand.Float64() * 2 * math.Pi
+	speed := (wallChipMinSpeed + rand.Float64()*(wallChipMaxSpeed-wallChipMinSpeed)) * speedMultiplier
+	return wallChip{
+		position: position,
+		velocity: bodyPoint{x: math.Cos(angle) * speed, y: math.Sin(angle)*speed - wallChipUpwardBias},
+		size:     wallChipMinSize + rand.Float64()*(wallChipMaxSize-wallChipMinSize),
+		stretch:  0.6 + rand.Float64()*0.4,
+		angle:    rand.Float64() * 2 * math.Pi,
+		spin:     (rand.Float64()*2 - 1) * wallChipMaxSpin,
+		lifetime: wallChipMinLife.Seconds() + rand.Float64()*(wallChipMaxLife-wallChipMinLife).Seconds(),
+		tint:     tint,
 	}
 }
 
@@ -78,7 +78,7 @@ func (chip *wallChip) Update(delta float64) {
 }
 
 func (chip *wallChip) Draw(dst *ebiten.Image) {
-	// An irregular rotating quadrilateral reads as a concrete shard, not a spark.
+	// An irregular rotating quadrilateral represents a small fragment.
 	shape := [...]bodyPoint{{x: -0.55, y: -0.35}, {x: 0.4, y: -0.5}, {x: 0.6, y: 0.25}, {x: -0.3, y: 0.55}}
 	cos, sin := math.Cos(chip.angle), math.Sin(chip.angle)
 	var path vector.Path

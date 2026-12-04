@@ -1,10 +1,10 @@
 package weapon
 
 const (
-	ShotgunInitialAmmo      = 100
+	ShotgunInitialAmmo      = 50
 	MachineGunInitialAmmo   = 500
 	BazookaInitialAmmo      = 10
-	FlamethrowerInitialAmmo = 200
+	FlamethrowerInitialAmmo = 500
 )
 
 // AmmoStock belongs to a game session, independently of weapon selection.

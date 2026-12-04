@@ -38,6 +38,17 @@ func NewButtonGroup(x, y, width, height, gap int, labels ...string) *ButtonGroup
 // Update returns the activated button index, or -1 if nothing was activated.
 // A mouse click activates only when it starts and ends on the same button.
 func (g *ButtonGroup) Update() int {
+	return g.update(true)
+}
+
+// UpdateMouse leaves keyboard input to a form's text field and shortcuts.
+func (g *ButtonGroup) UpdateMouse() int {
+	activated := g.update(false)
+	g.selected = -1
+	return activated
+}
+
+func (g *ButtonGroup) update(keyboard bool) int {
 	if len(g.buttons) == 0 {
 		return -1
 	}
@@ -59,12 +70,14 @@ func (g *ButtonGroup) Update() int {
 		ebiten.SetCursorShape(ebiten.CursorShapePointer)
 	}
 
-	shift := ebiten.IsKeyPressed(ebiten.KeyShiftLeft) || ebiten.IsKeyPressed(ebiten.KeyShiftRight)
-	tab := inpututil.IsKeyJustPressed(ebiten.KeyTab)
-	if inpututil.IsKeyJustPressed(ebiten.KeyArrowUp) || inpututil.IsKeyJustPressed(ebiten.KeyW) || (tab && shift) {
-		g.selected = (g.selected + len(g.buttons) - 1) % len(g.buttons)
-	} else if inpututil.IsKeyJustPressed(ebiten.KeyArrowDown) || inpututil.IsKeyJustPressed(ebiten.KeyS) || tab {
-		g.selected = (g.selected + 1) % len(g.buttons)
+	if keyboard {
+		shift := ebiten.IsKeyPressed(ebiten.KeyShiftLeft) || ebiten.IsKeyPressed(ebiten.KeyShiftRight)
+		tab := inpututil.IsKeyJustPressed(ebiten.KeyTab)
+		if inpututil.IsKeyJustPressed(ebiten.KeyArrowUp) || inpututil.IsKeyJustPressed(ebiten.KeyW) || (tab && shift) {
+			g.selected = (g.selected + len(g.buttons) - 1) % len(g.buttons)
+		} else if inpututil.IsKeyJustPressed(ebiten.KeyArrowDown) || inpututil.IsKeyJustPressed(ebiten.KeyS) || tab {
+			g.selected = (g.selected + 1) % len(g.buttons)
+		}
 	}
 
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
@@ -80,7 +93,7 @@ func (g *ButtonGroup) Update() int {
 			return pressed
 		}
 	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeySpace) {
+	if keyboard && (inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeySpace)) {
 		return g.selected
 	}
 	return -1

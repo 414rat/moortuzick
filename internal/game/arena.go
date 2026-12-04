@@ -16,7 +16,7 @@ const (
 	platformThickness = 16
 )
 
-// Platform bounds also define the future walking surfaces for the murtaziks.
+// Platform bounds also define the future walking surfaces for the moortuzicks.
 type arena struct {
 	platforms [platformCount]image.Rectangle
 }

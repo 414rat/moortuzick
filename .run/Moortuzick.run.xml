@@ -1,13 +1,13 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Murtazik" type="GoApplicationRunConfiguration" factoryName="Go Application">
-    <module name="murtazik" />
+  <configuration default="false" name="Moortuzick" type="GoApplicationRunConfiguration" factoryName="Go Application">
+    <module name="moortuzick" />
     <working_directory value="$PROJECT_DIR$" />
     <envs>
       <env name="GOCACHE" value="$PROJECT_DIR$/.cache/go-build" />
       <env name="GOMODCACHE" value="$PROJECT_DIR$/.cache/gomod" />
     </envs>
     <kind value="PACKAGE" />
-    <package value="murtazik" />
+    <package value="moortuzick" />
     <directory value="$PROJECT_DIR$" />
     <filePath value="$PROJECT_DIR$/main.go" />
     <method v="2" />

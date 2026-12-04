@@ -7,7 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
-	"murtazik/internal/assets"
+	"moortuzick/internal/assets"
 )
 
 var (

@@ -3,14 +3,15 @@ package game
 import "math"
 
 const (
-	degreesToRadians       = math.Pi / 180
-	murtazikLegLength      = 12.0
-	murtazikTorsoLength    = 15.0
-	murtazikNeckLength     = 4.0
-	murtazikHeadOffset     = 6.0
-	murtazikFootLength     = 4.0
-	murtazikUpperArmLength = 10.5
-	murtazikForearmLength  = 9.5
+	degreesToRadians         = math.Pi / 180
+	moortuzickHipHeight      = 21.0
+	moortuzickLegLength      = 12.0
+	moortuzickTorsoLength    = 15.0
+	moortuzickNeckLength     = 4.0
+	moortuzickHeadOffset     = 6.0
+	moortuzickFootLength     = 4.0
+	moortuzickUpperArmLength = 10.5
+	moortuzickForearmLength  = 9.5
 
 	zombieArmForwardDegrees   = 85.0
 	zombieArmSwayDegrees      = 3.0
@@ -28,7 +29,7 @@ type limbPose struct {
 
 // Local coordinates are relative to the ground and face right. Drawing mirrors
 // them for a leftward walker, including the direction in which knees bend.
-type murtazikPose struct {
+type moortuzickPose struct {
 	hip, shoulder, neck, head bodyPoint
 	backLeg, frontLeg         limbPose
 	backArm, frontArm         limbPose
@@ -36,45 +37,45 @@ type murtazikPose struct {
 	headTilt                  float64 // Local face rotation in radians.
 }
 
-func (m *murtazik) pose() murtazikPose {
-	if m.kind == runnerMurtazik {
+func (m *moortuzick) pose() moortuzickPose {
+	if m.kind == runnerMoortuzick {
 		return m.runningPose()
 	}
 	return m.walkingPose()
 }
 
-func (m *murtazik) walkingPose() murtazikPose {
+func (m *moortuzick) walkingPose() moortuzickPose {
 	// The body rises twice per cycle, when the supporting foot passes below it.
-	hip := bodyPoint{x: 0, y: -21 + 0.9*math.Cos(4*math.Pi*m.phase)}
-	shoulder := bodyPoint{x: 2, y: hip.y - murtazikTorsoLength}
+	hip := bodyPoint{x: 0, y: -moortuzickHipHeight + 0.9*math.Cos(4*math.Pi*m.phase)}
+	shoulder := bodyPoint{x: 2, y: hip.y - moortuzickTorsoLength}
 	frontFoot, frontToe := walkingFoot(m.phase)
 	backPhase := math.Mod(m.phase+0.5, 1)
 	backFoot, backToe := walkingFoot(backPhase)
 	backHip := bodyPoint{x: hip.x - 0.8, y: hip.y}
 	frontShoulder := shoulder
 	backShoulder := bodyPoint{x: shoulder.x - 1.5, y: shoulder.y + 0.5}
-	if m.kind == bruteMurtazik {
+	if m.kind == bruteMoortuzick {
 		frontShoulder.x += bruteShoulderSpread
 		backShoulder.x -= bruteShoulderSpread
 	}
 	armPose := walkingArm
-	if m.kind == ordinaryMurtazik {
+	if m.kind == ordinaryMoortuzick {
 		armPose = zombieArm
 	}
 
-	pose := murtazikPose{
+	pose := moortuzickPose{
 		hip:      hip,
 		shoulder: shoulder,
-		neck:     bodyPoint{x: 3, y: shoulder.y - murtazikNeckLength},
-		head:     bodyPoint{x: 3.2, y: shoulder.y - murtazikNeckLength - murtazikHeadOffset},
+		neck:     bodyPoint{x: 3, y: shoulder.y - moortuzickNeckLength},
+		head:     bodyPoint{x: 3.2, y: shoulder.y - moortuzickNeckLength - moortuzickHeadOffset},
 		backLeg: limbPose{
 			root:  backHip,
-			joint: bendingJoint(backHip, backFoot, murtazikLegLength, murtazikLegLength),
+			joint: bendingJoint(backHip, backFoot, moortuzickLegLength, moortuzickLegLength),
 			tip:   backFoot,
 		},
 		frontLeg: limbPose{
 			root:  hip,
-			joint: bendingJoint(hip, frontFoot, murtazikLegLength, murtazikLegLength),
+			joint: bendingJoint(hip, frontFoot, moortuzickLegLength, moortuzickLegLength),
 			tip:   frontFoot,
 		},
 		backArm:  armPose(backShoulder, backPhase),
@@ -82,11 +83,11 @@ func (m *murtazik) walkingPose() murtazikPose {
 		backToe:  backToe,
 		frontToe: frontToe,
 	}
-	if m.kind == ordinaryMurtazik {
+	if m.kind == ordinaryMoortuzick {
 		tilt := zombieHeadTiltBackDegrees * degreesToRadians
 		pose.head = bodyPoint{
-			x: pose.neck.x - murtazikHeadOffset*math.Sin(tilt),
-			y: pose.neck.y - murtazikHeadOffset*math.Cos(tilt),
+			x: pose.neck.x - moortuzickHeadOffset*math.Sin(tilt),
+			y: pose.neck.y - moortuzickHeadOffset*math.Cos(tilt),
 		}
 		pose.headTilt = -tilt
 	}
@@ -97,8 +98,8 @@ func walkingFoot(phase float64) (ankle, toe bodyPoint) {
 	if phase < 0.5 {
 		// Support: keep the foot on the platform while the body passes over it.
 		t := phase * 2
-		ankle = bodyPoint{x: murtazikHalfStride * (1 - 2*t)}
-		return ankle, bodyPoint{x: ankle.x + murtazikFootLength}
+		ankle = bodyPoint{x: moortuzickHalfStride * (1 - 2*t)}
+		return ankle, bodyPoint{x: ankle.x + moortuzickFootLength}
 	}
 	// Swing: lift the trailing foot, bend the knee, and bring it forward.
 	t := (phase - 0.5) * 2
@@ -106,10 +107,10 @@ func walkingFoot(phase float64) (ankle, toe bodyPoint) {
 	smooth := t * t * (3 - 2*t)
 	angle := -0.3 * lift
 	ankle = bodyPoint{
-		x: murtazikHalfStride * (2*smooth - 1),
+		x: moortuzickHalfStride * (2*smooth - 1),
 		y: -5.5 * lift,
 	}
-	toe = bodyPoint{x: ankle.x + murtazikFootLength*math.Cos(angle), y: ankle.y + murtazikFootLength*math.Sin(angle)}
+	toe = bodyPoint{x: ankle.x + moortuzickFootLength*math.Cos(angle), y: ankle.y + moortuzickFootLength*math.Sin(angle)}
 	return ankle, toe
 }
 
@@ -134,12 +135,12 @@ func walkingArm(shoulder bodyPoint, phase float64) limbPose {
 	upperAngle := 0.15 - 0.5*math.Cos(angle)
 	forearmAngle := upperAngle + 0.7 + 0.12*math.Sin(angle)
 	elbow := bodyPoint{
-		x: shoulder.x + murtazikUpperArmLength*math.Sin(upperAngle),
-		y: shoulder.y + murtazikUpperArmLength*math.Cos(upperAngle),
+		x: shoulder.x + moortuzickUpperArmLength*math.Sin(upperAngle),
+		y: shoulder.y + moortuzickUpperArmLength*math.Cos(upperAngle),
 	}
 	hand := bodyPoint{
-		x: elbow.x + murtazikForearmLength*math.Sin(forearmAngle),
-		y: elbow.y + murtazikForearmLength*math.Cos(forearmAngle),
+		x: elbow.x + moortuzickForearmLength*math.Sin(forearmAngle),
+		y: elbow.y + moortuzickForearmLength*math.Cos(forearmAngle),
 	}
 	return limbPose{root: shoulder, joint: elbow, tip: hand}
 }
@@ -148,12 +149,12 @@ func zombieArm(shoulder bodyPoint, phase float64) limbPose {
 	upperAngle := (zombieArmForwardDegrees + zombieArmSwayDegrees*math.Sin(2*math.Pi*phase)) * degreesToRadians
 	forearmAngle := upperAngle + zombieElbowBendDegrees*degreesToRadians
 	elbow := bodyPoint{
-		x: shoulder.x + murtazikUpperArmLength*math.Sin(upperAngle),
-		y: shoulder.y + murtazikUpperArmLength*math.Cos(upperAngle),
+		x: shoulder.x + moortuzickUpperArmLength*math.Sin(upperAngle),
+		y: shoulder.y + moortuzickUpperArmLength*math.Cos(upperAngle),
 	}
 	hand := bodyPoint{
-		x: elbow.x + murtazikForearmLength*math.Sin(forearmAngle),
-		y: elbow.y + murtazikForearmLength*math.Cos(forearmAngle),
+		x: elbow.x + moortuzickForearmLength*math.Sin(forearmAngle),
+		y: elbow.y + moortuzickForearmLength*math.Cos(forearmAngle),
 	}
 	return limbPose{root: shoulder, joint: elbow, tip: hand}
 }

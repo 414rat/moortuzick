@@ -7,13 +7,13 @@ import (
 
 // Population and difficulty settings. All intervals use active gameplay time.
 const (
-	initialMurtazikCount = 1
-	maxMurtazikCount     = 30
+	initialMoortuzickCount = 1
+	maxMoortuzickCount     = 30
 
-	spawnIntervalStartMin = 14 * time.Second
-	spawnIntervalStartMax = 18 * time.Second
-	spawnIntervalFinalMin = 5 * time.Second
-	spawnIntervalFinalMax = 7 * time.Second
+	spawnIntervalStartMin = 2500 * time.Millisecond
+	spawnIntervalStartMax = 3500 * time.Millisecond
+	spawnIntervalFinalMin = time.Second
+	spawnIntervalFinalMax = 1500 * time.Millisecond
 
 	difficultyRampDuration = 5 * time.Minute
 )
@@ -41,7 +41,7 @@ func (d *spawnDirector) Update(delta float64, population int) bool {
 	// Reschedule even at the population cap: missed spawns must not accumulate
 	// into a burst if free slots become available later.
 	d.remaining = d.nextInterval()
-	return population < maxMurtazikCount
+	return population < maxMoortuzickCount
 }
 
 func (d *spawnDirector) nextInterval() float64 {

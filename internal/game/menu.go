@@ -3,7 +3,7 @@ package game
 import (
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"murtazik/internal/ui"
+	"moortuzick/internal/ui"
 )
 
 type menuItem struct {
@@ -19,14 +19,15 @@ type menuScreen struct {
 func newMenu(canResume bool) *menuScreen {
 	items := []menuItem{
 		{label: "Новая игра", action: startGame},
+		{label: "Рекорды", action: showRecords},
 		{label: "Настройки", action: showSettings},
 		{label: "Выход", action: quitGame},
 	}
-	y, height, gap := 254, 54, 12
+	y, height, gap := 250, 44, 8
 	if canResume {
 		items = append([]menuItem{{label: "Продолжить", action: resumeGame}}, items...)
-		// Four items fit between the header and footer without overlapping them.
-		y, height, gap = 250, 44, 8
+		// Five items fit between the header and footer without overlapping them.
+		y, height, gap = 244, 38, 7
 	}
 	labels := make([]string, len(items))
 	for i, item := range items {

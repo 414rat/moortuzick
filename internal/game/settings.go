@@ -4,7 +4,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
-	"murtazik/internal/ui"
+	"moortuzick/internal/ui"
 )
 
 type settingsScreen struct {

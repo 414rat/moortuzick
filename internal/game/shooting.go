@@ -3,22 +3,68 @@ package game
 import (
 	"image"
 	"slices"
+
+	"moortuzick/internal/weapon"
 )
 
-func (s *playScreen) shootAt(position image.Point, damage int) {
-	// Reverse draw order: overlapping figures receive one hit on the topmost
-	// body part under the cursor. A shot never damages several characters.
-	for i := len(s.murtaziks) - 1; i >= 0; i-- {
-		walker := &s.murtaziks[i]
-		if !walker.HitTest(position) {
-			continue
-		}
-		walker.takeDamage(damage)
-		if walker.health == 0 {
-			s.ragdolls = append(s.ragdolls, newRagdoll(*walker, position))
-			s.murtaziks = slices.Delete(s.murtaziks, i, i+1)
-		}
+type damageHit struct {
+	damage    int
+	position  bodyPoint
+	section   bodySection
+	explosive bool
+	burning   bool
+}
+
+func (s *playScreen) shootAt(position image.Point, kind weapon.Kind) {
+	settings := kind.Settings()
+	position = scatteredShotPosition(position, settings)
+	if kind == weapon.Flamethrower {
+		s.shootFlame(position, settings)
 		return
 	}
-	s.spawnWallChips(position, damage)
+	if kind == weapon.Bazooka {
+		s.shootExplosion(position, settings.Damage)
+		return
+	}
+	if settings.SplashRadius > 0 {
+		s.shootSplash(position, settings.Damage, settings.SplashRadius)
+		return
+	}
+	// Point weapons hit the topmost living figure under the cursor.
+	for i := len(s.moortuzicks) - 1; i >= 0; i-- {
+		walker := &s.moortuzicks[i]
+		section, hit := walker.hitSection(position)
+		if !hit {
+			continue
+		}
+		s.applyShotDamage(i, damageHit{damage: settings.Damage, position: bodyPoint{x: float64(position.X), y: float64(position.Y)}, section: section})
+		s.spawnPointImpact(position, settings.Damage, true)
+		return
+	}
+	s.spawnPointImpact(position, settings.Damage, false)
+}
+
+func (s *playScreen) shootSplash(position image.Point, damage int, radius float64) {
+	splash := newShotSplash(position, radius)
+	// Reverse iteration keeps every remaining index valid when a hit is lethal.
+	for i := len(s.moortuzicks) - 1; i >= 0; i-- {
+		hit := splash.damageTo(&s.moortuzicks[i], damage)
+		if hit.damage <= 0 {
+			continue
+		}
+		s.applyShotDamage(i, hit)
+	}
+	s.spawnSplashImpact(&splash, damage)
+}
+
+func (s *playScreen) applyShotDamage(index int, hit damageHit) {
+	walker := &s.moortuzicks[index]
+	healthBefore := walker.health
+	walker.takeDamage(hit.damage)
+	// All weapons, splash victims and burn pulses share this scoring path.
+	s.score += uint64(healthBefore - walker.health)
+	if walker.health == 0 {
+		s.ragdolls = append(s.ragdolls, newRagdoll(*walker, hit, healthBefore))
+		s.moortuzicks = slices.Delete(s.moortuzicks, index, index+1)
+	}
 }

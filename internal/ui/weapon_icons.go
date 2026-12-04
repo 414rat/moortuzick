@@ -6,7 +6,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
-	"murtazik/internal/weapon"
+	"moortuzick/internal/weapon"
 )
 
 func newWeaponIcon(kind weapon.Kind, ink, detail color.Color) *ebiten.Image {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"murtazik/internal/game"
+	"moortuzick/internal/game"
 )
 
 func main() {

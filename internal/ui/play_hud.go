@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"strconv"
@@ -13,15 +14,19 @@ import (
 
 const PlayHeaderHeight = 54
 
-func (t *Theme) DrawPlayHeader(dst *ebiten.Image, title string, healthPercent float64) {
+func (t *Theme) DrawPlayHeader(dst *ebiten.Image, title string, healthPercent, survivalTime float64, score uint64) {
 	w := float32(dst.Bounds().Dx())
 	vector.FillRect(dst, 0, 0, w, PlayHeaderHeight, color.NRGBA{R: 13, G: 21, B: 29, A: 245}, false)
 	vector.FillRect(dst, 0, PlayHeaderHeight-1, w, 1, border, false)
-	drawText(dst, title, t.hud, 24, 14, foreground)
+	drawText(dst, title, t.hud, 24, 5, foreground)
+	drawText(dst, "Esc — меню", t.small, 24, 34, muted)
 	t.drawHealthBar(dst, healthPercent)
-	hint := "Esc — меню"
-	hintWidth, _ := text.Measure(hint, t.small, 0)
-	drawText(dst, hint, t.small, float64(w)-24-hintWidth, 18, muted)
+	timer := "ВРЕМЯ " + formatSurvivalTime(survivalTime)
+	timerWidth, _ := text.Measure(timer, t.hud, 0)
+	drawText(dst, timer, t.hud, float64(w)-24-timerWidth, 5, foreground)
+	scoreLabel := "СЧЁТ " + formatScore(score)
+	scoreWidth, _ := text.Measure(scoreLabel, t.hud, 0)
+	drawText(dst, scoreLabel, t.hud, float64(w)-24-scoreWidth, 29, foreground)
 }
 
 func (t *Theme) drawHealthBar(dst *ebiten.Image, percent float64) {
@@ -46,12 +51,35 @@ func (t *Theme) drawHealthBar(dst *ebiten.Image, percent float64) {
 	}
 }
 
-func (t *Theme) DrawDefeat(dst *ebiten.Image, bounds image.Rectangle) {
+func (t *Theme) DrawDefeat(dst *ebiten.Image, bounds image.Rectangle, survivalTime float64, score uint64) {
 	x := float64(bounds.Min.X+bounds.Max.X) / 2
 	y := float64(bounds.Min.Y+bounds.Max.Y) / 2
 	width := min(float32(bounds.Dx()-48), 520)
-	vector.FillRect(dst, float32(x)-width/2, float32(y)-56, width, 112, color.NRGBA{A: 215}, false)
-	centerText(dst, "Вы проиграли!", t.title, x+2, y-10+2, color.NRGBA{A: 255})
-	centerText(dst, "Вы проиграли!", t.title, x, y-10, color.NRGBA{R: 255, G: 48, B: 40, A: 255})
-	centerText(dst, "Esc — главное меню", t.caption, x, y+33, color.NRGBA{R: 198, G: 58, B: 52, A: 255})
+	vector.FillRect(dst, float32(x)-width/2, float32(y)-100, width, 200, color.NRGBA{A: 215}, false)
+	centerText(dst, "Вы проиграли!", t.title, x+2, y-55+2, color.NRGBA{A: 255})
+	centerText(dst, "Вы проиграли!", t.title, x, y-55, color.NRGBA{R: 255, G: 48, B: 40, A: 255})
+	centerText(dst, "Продержались: "+formatSurvivalTime(survivalTime), t.caption, x, y-5, foreground)
+	centerText(dst, "Счёт: "+formatScore(score), t.hud, x, y+27, foreground)
+	centerText(dst, "Esc — главное меню", t.caption, x, y+70, color.NRGBA{R: 198, G: 58, B: 52, A: 255})
+}
+
+func formatScore(score uint64) string {
+	digits := strconv.FormatUint(score, 10)
+	var label strings.Builder
+	for i := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			label.WriteByte(' ')
+		}
+		label.WriteByte(digits[i])
+	}
+	return label.String()
+}
+
+func formatSurvivalTime(seconds float64) string {
+	// Absorb floating-point residue at whole-second simulation boundaries.
+	total := int64(max(0, seconds) + 1e-6)
+	if total >= 3600 {
+		return fmt.Sprintf("%02d:%02d:%02d", total/3600, total/60%60, total%60)
+	}
+	return fmt.Sprintf("%02d:%02d", total/60, total%60)
 }

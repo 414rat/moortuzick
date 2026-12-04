@@ -1,12 +1,9 @@
 package game
 
 import (
-	"image"
 	"math"
 	"math/rand/v2"
 	"time"
-
-	"github.com/hajimehoshi/ebiten/v2"
 )
 
 const (
@@ -62,18 +59,22 @@ type ragdollNode struct {
 type ragdollConstraint struct {
 	a, b                 ragdollJoint
 	minLength, maxLength float64
+	seamMask             severMask
 }
 
 // Dead figures have their own physics and never occupy a living spawn slot.
 type ragdoll struct {
-	appearance     murtazik
-	nodes          [ragdollJointCount]ragdollNode
-	constraints    []ragdollConstraint
-	headTiltOffset float64
-	age            float64
+	appearance  moortuzick
+	nodes       []ragdollNode
+	constraints []ragdollConstraint
+	pieces      [bodySectionCount]ragdollPiece
+	visuals     []ragdollVisualPart
+	seams       [severJointCount]ragdollSeam
+	severed     severMask
+	age         float64
 }
 
-func newRagdoll(walker murtazik, hit image.Point) ragdoll {
+func newRagdoll(walker moortuzick, hit damageHit, healthBefore int) ragdoll {
 	pose := walker.pose()
 	points := [ragdollJointCount]bodyPoint{
 		ragdollHip:           pose.hip,
@@ -95,9 +96,9 @@ func newRagdoll(walker murtazik, hit image.Point) ragdoll {
 		ragdollFrontToe:      pose.frontToe,
 	}
 	r := ragdoll{
-		appearance:     walker,
-		constraints:    make([]ragdollConstraint, 0, 32),
-		headTiltOffset: pose.headTilt - math.Atan2(pose.head.x-pose.neck.x, pose.neck.y-pose.head.y),
+		appearance:  walker,
+		nodes:       make([]ragdollNode, int(ragdollJointCount), int(ragdollJointCount)+int(severJointCount)),
+		constraints: make([]ragdollConstraint, 0, 64),
 	}
 	bodyWidth, _, headSize := walker.bodyProportions()
 	for i, point := range points {
@@ -116,23 +117,37 @@ func newRagdoll(walker murtazik, hit image.Point) ragdoll {
 
 	// Triangulate the torso and shoulder/hip anchors. Limb joints remain free
 	// to bend while each actual bone retains its length from the death pose.
-	r.addBone(ragdollHip, ragdollShoulder)
+	r.addPiece(bodyTorso, ragdollHip, ragdollShoulder)
 	neckLength := r.addBone(ragdollShoulder, ragdollNeck)
 	r.addBone(ragdollHip, ragdollNeck)
-	headLength := r.addBone(ragdollNeck, ragdollHead)
-	r.addLimit(ragdollShoulder, ragdollHead, (neckLength+headLength)*ragdollMinHeadSpanFraction, neckLength+headLength)
+	headRoot := r.cloneNode(ragdollNeck)
+	headLength := r.addPiece(bodyHead, headRoot, ragdollHead)
+	r.addSeam(severNeck, ragdollNeck, headRoot)
+	r.addLimit(ragdollShoulder, ragdollHead, (neckLength+headLength)*ragdollMinHeadSpanFraction, neckLength+headLength, severNeck)
 	for _, anchor := range [...]ragdollJoint{ragdollBackHip, ragdollFrontShoulder, ragdollBackShoulder} {
 		r.addBone(anchor, ragdollHip)
 		r.addBone(anchor, ragdollShoulder)
 		r.addBone(anchor, ragdollNeck)
 	}
-	r.addLimb(ragdollBackShoulder, ragdollBackElbow, ragdollBackHand)
-	r.addLimb(ragdollFrontShoulder, ragdollFrontElbow, ragdollFrontHand)
-	r.addLimb(ragdollBackHip, ragdollBackKnee, ragdollBackFoot)
-	r.addLimb(ragdollHip, ragdollFrontKnee, ragdollFrontFoot)
-	r.addBone(ragdollBackFoot, ragdollBackToe)
-	r.addBone(ragdollFrontFoot, ragdollFrontToe)
-	r.applyImpulse(hit)
+	r.addLimb(
+		[3]bodySection{bodyBackUpperArm, bodyBackForearm, bodyBackHand},
+		[4]ragdollJoint{ragdollBackShoulder, ragdollBackElbow, ragdollBackHand, ragdollBackHand},
+		[3]severJoint{severBackShoulder, severBackElbow, severBackWrist})
+	r.addLimb(
+		[3]bodySection{bodyFrontUpperArm, bodyFrontForearm, bodyFrontHand},
+		[4]ragdollJoint{ragdollFrontShoulder, ragdollFrontElbow, ragdollFrontHand, ragdollFrontHand},
+		[3]severJoint{severFrontShoulder, severFrontElbow, severFrontWrist})
+	r.addLimb(
+		[3]bodySection{bodyBackThigh, bodyBackShin, bodyBackFoot},
+		[4]ragdollJoint{ragdollBackHip, ragdollBackKnee, ragdollBackFoot, ragdollBackToe},
+		[3]severJoint{severBackHip, severBackKnee, severBackAnkle})
+	r.addLimb(
+		[3]bodySection{bodyFrontThigh, bodyFrontShin, bodyFrontFoot},
+		[4]ragdollJoint{ragdollHip, ragdollFrontKnee, ragdollFrontFoot, ragdollFrontToe},
+		[3]severJoint{severFrontHip, severFrontKnee, severFrontAnkle})
+	r.captureVisuals(walker, pose)
+	r.applyImpulse(hit.position)
+	r.applyCritical(hit, healthBefore)
 	return r
 }
 
@@ -143,19 +158,44 @@ func (r *ragdoll) addBone(a, b ragdollJoint) float64 {
 	return length
 }
 
-func (r *ragdoll) addLimit(a, b ragdollJoint, minLength, maxLength float64) {
-	r.constraints = append(r.constraints, ragdollConstraint{a: a, b: b, minLength: minLength, maxLength: maxLength})
+func (r *ragdoll) addLimit(a, b ragdollJoint, minLength, maxLength float64, seams ...severJoint) {
+	constraint := ragdollConstraint{a: a, b: b, minLength: minLength, maxLength: maxLength}
+	for _, seam := range seams {
+		constraint.seamMask |= 1 << seam
+	}
+	r.constraints = append(r.constraints, constraint)
 }
 
-func (r *ragdoll) addLimb(root, joint, tip ragdollJoint) {
-	length := r.addBone(root, joint) + r.addBone(joint, tip)
-	r.addLimit(root, tip, length*ragdollMinLimbSpanFraction, length)
+func (r *ragdoll) cloneNode(source ragdollJoint) ragdollJoint {
+	index := ragdollJoint(len(r.nodes))
+	r.nodes = append(r.nodes, r.nodes[source])
+	return index
 }
 
-func (r *ragdoll) applyImpulse(hit image.Point) {
+func (r *ragdoll) addSeam(seam severJoint, a, b ragdollJoint) {
+	r.seams[seam] = ragdollSeam{a: a, b: b}
+	r.addLimit(a, b, 0, 0, seam)
+}
+
+func (r *ragdoll) addLimb(sections [3]bodySection, nodes [4]ragdollJoint, seams [3]severJoint) {
+	root, middle, end := r.cloneNode(nodes[0]), r.cloneNode(nodes[1]), r.cloneNode(nodes[2])
+	tip := nodes[3]
+	if tip == nodes[2] {
+		// A hand is a round piece with one independent physical node.
+		tip = end
+	}
+	length := r.addPiece(sections[0], root, nodes[1]) + r.addPiece(sections[1], middle, nodes[2])
+	r.addPiece(sections[2], end, tip)
+	r.addSeam(seams[0], nodes[0], root)
+	r.addSeam(seams[1], nodes[1], middle)
+	r.addSeam(seams[2], nodes[2], end)
+	r.addLimit(root, nodes[2], length*ragdollMinLimbSpanFraction, length, seams[1])
+}
+
+func (r *ragdoll) applyImpulse(hit bodyPoint) {
 	hip := r.nodes[ragdollHip].position
 	push := r.appearance.direction
-	if offset := hip.x - float64(hit.X); math.Abs(offset) > ragdollImpulseDeadZone {
+	if offset := hip.x - hit.x; math.Abs(offset) > ragdollImpulseDeadZone {
 		push = math.Copysign(1, offset)
 	}
 	spin := push * (ragdollSpinMin + rand.Float64()*(ragdollSpinMax-ragdollSpinMin))
@@ -171,7 +211,7 @@ func (r *ragdoll) applyImpulse(hit image.Point) {
 			node.velocity.x += (rand.Float64()*2 - 1) * ragdollLimbVelocity
 			node.velocity.y += (rand.Float64()*2 - 1) * ragdollLimbVelocity
 		}
-		hitX, hitY := node.position.x-float64(hit.X), node.position.y-float64(hit.Y)
+		hitX, hitY := node.position.x-hit.x, node.position.y-hit.y
 		if distance := hitX*hitX + hitY*hitY; distance < nearestDistance {
 			nearest, nearestDistance = i, distance
 		}
@@ -197,7 +237,9 @@ func (r *ragdoll) Update(delta float64) {
 		}
 		for iteration := 0; iteration < ragdollConstraintIterations; iteration++ {
 			for _, constraint := range r.constraints {
-				r.solveConstraint(constraint)
+				if constraint.seamMask&r.severed == 0 {
+					r.solveConstraint(constraint)
+				}
 			}
 		}
 		for i := range r.nodes {
@@ -221,31 +263,6 @@ func (r *ragdoll) solveConstraint(constraint ragdollConstraint) {
 	a.position.y += dy * correction * a.inverseMass
 	b.position.x -= dx * correction * b.inverseMass
 	b.position.y -= dy * correction * b.inverseMass
-}
-
-func (r *ragdoll) pose() murtazikPose {
-	var points [ragdollJointCount]bodyPoint
-	scale := r.appearance.geometryScale()
-	for i, node := range r.nodes {
-		points[i] = bodyPoint{
-			x: (node.position.x - r.appearance.x) / (scale * r.appearance.direction),
-			y: (node.position.y - r.appearance.groundY) / scale,
-		}
-	}
-	return murtazikPose{
-		hip: points[ragdollHip], shoulder: points[ragdollShoulder],
-		neck: points[ragdollNeck], head: points[ragdollHead],
-		backLeg:  limbPose{root: points[ragdollBackHip], joint: points[ragdollBackKnee], tip: points[ragdollBackFoot]},
-		frontLeg: limbPose{root: points[ragdollHip], joint: points[ragdollFrontKnee], tip: points[ragdollFrontFoot]},
-		backArm:  limbPose{root: points[ragdollBackShoulder], joint: points[ragdollBackElbow], tip: points[ragdollBackHand]},
-		frontArm: limbPose{root: points[ragdollFrontShoulder], joint: points[ragdollFrontElbow], tip: points[ragdollFrontHand]},
-		backToe:  points[ragdollBackToe], frontToe: points[ragdollFrontToe],
-		headTilt: math.Atan2(points[ragdollHead].x-points[ragdollNeck].x, points[ragdollNeck].y-points[ragdollHead].y) + r.headTiltOffset,
-	}
-}
-
-func (r *ragdoll) Draw(dst *ebiten.Image) {
-	r.appearance.drawPose(dst, r.pose())
 }
 
 func (r *ragdoll) finished() bool {

@@ -1,4 +1,4 @@
-module murtazik
+module moortuzick
 
 go 1.25.0
 

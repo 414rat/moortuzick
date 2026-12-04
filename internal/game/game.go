@@ -2,17 +2,21 @@
 package game
 
 import (
+	"log"
+	"time"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
-	"murtazik/internal/assets"
-	"murtazik/internal/sound"
-	"murtazik/internal/ui"
+	"moortuzick/internal/assets"
+	"moortuzick/internal/records"
+	"moortuzick/internal/sound"
+	"moortuzick/internal/ui"
 )
 
 // The logical resolution stays fixed; Ebitengine scales it to fit the window.
 const (
-	Title  = "Moortuzick resurrected"
+	Title  = "Moortuzick: Resurrection"
 	Width  = 960
 	Height = 540
 )
@@ -25,6 +29,8 @@ const (
 	startGame
 	resumeGame
 	showSettings
+	showRecords
+	recordSaved
 	toggleFullscreen
 	quitGame
 )
@@ -36,10 +42,11 @@ type screen interface {
 
 // Game implements ebiten.Game and owns the currently active screen.
 type Game struct {
-	screen screen
-	play   *playScreen
-	theme  *ui.Theme
-	sounds *sound.Effects
+	screen  screen
+	play    *playScreen
+	theme   *ui.Theme
+	sounds  *sound.Effects
+	records *records.Store
 }
 
 var _ ebiten.Game = (*Game)(nil)
@@ -49,7 +56,11 @@ func New() (*Game, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Game{screen: newMenu(false), theme: ui.NewTheme(fonts), sounds: sound.NewEffects()}, nil
+	store := records.Open()
+	if err := store.Problem(); err != nil {
+		log.Printf("load records: %v", err)
+	}
+	return &Game{screen: newMenu(false), theme: ui.NewTheme(fonts), sounds: sound.NewEffects(), records: store}, nil
 }
 
 func (g *Game) canResume() bool {
@@ -62,7 +73,21 @@ func (g *Game) Update() error {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	}
 
-	switch g.screen.Update() {
+	requested := g.screen.Update()
+	if play, ok := g.screen.(*playScreen); ok && play.health == 0 && !play.recordHandled {
+		play.recordHandled = true
+		entry := records.Entry{Score: play.score, SurvivalSeconds: uint64(max(0, play.survivalTime) + 1e-6), PlayedAt: time.Now().UTC()}
+		g.records.Reload()
+		rank := g.records.Rank(entry)
+		if g.records.Problem() != nil {
+			rank = 0
+		}
+		if rank <= records.Limit {
+			g.screen = newRecordEntry(play, g.records, entry, rank)
+			requested = noAction
+		}
+	}
+	switch requested {
 	case showMenu:
 		g.screen = newMenu(g.canResume())
 	case startGame:
@@ -74,13 +99,30 @@ func (g *Game) Update() error {
 		}
 	case showSettings:
 		g.screen = newSettings()
+	case showRecords:
+		g.screen = newRecords(g.records, 0)
+	case recordSaved:
+		if entry, ok := g.screen.(*recordEntryScreen); ok {
+			g.screen = newRecords(g.records, entry.savedRank)
+		}
 	case toggleFullscreen:
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	case quitGame:
+		g.sounds.PauseFireSounds()
 		return ebiten.Termination
 	}
+	g.updateFireSounds()
 	g.updateCursor()
 	return nil
+}
+
+func (g *Game) updateFireSounds() {
+	play, active := g.screen.(*playScreen)
+	if !active || play.health == 0 || !ebiten.IsFocused() {
+		g.sounds.PauseFireSounds()
+		return
+	}
+	g.sounds.UpdateFireSounds(play.flamethrowerFiring(), len(play.flames) > 0, 1/float64(ebiten.TPS()))
 }
 
 func (g *Game) updateCursor() {

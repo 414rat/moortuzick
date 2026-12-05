@@ -1,35 +1,59 @@
 package game
 
 import (
+	"math"
 	"time"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/colorm"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
 const (
-	maxPlayerHealth          = 1000
-	defeatTransitionDuration = 2 * time.Second
-	defeatResultHoldDuration = time.Second
+	maxPlayerHealth            = 1000
+	defeatTransitionDuration   = 2 * time.Second
+	defeatResultHoldDuration   = time.Second
+	defeatPresentationDuration = defeatTransitionDuration + defeatResultHoldDuration
+	defeatPromptBlinkInterval  = 600 * time.Millisecond
 )
 
 func (s *playScreen) takeEscapeDamage(damage int) {
 	s.health = max(0, s.health-damage)
 }
 
-func (s *playScreen) updateDefeat(delta float64) {
-	presentationDuration := max(0, defeatTransitionDuration.Seconds()) + max(0, defeatResultHoldDuration.Seconds())
-	s.defeatElapsed = min(presentationDuration, s.defeatElapsed+max(0, delta))
-	if defeatTransitionDuration <= 0 {
-		s.defeatProgress = 1
-		return
+func (s *playScreen) updateDefeat(delta float64) action {
+	// Accept a fresh press once the result has reached the continue prompt.
+	if s.waitingForDefeatInput() && ebiten.IsFocused() && defeatContinuePressed() {
+		s.defeatContinued = true
+		return continueAfterDefeat
 	}
-	s.defeatProgress = min(1, s.defeatElapsed/defeatTransitionDuration.Seconds())
+	s.defeatElapsed += max(0, delta)
+	return noAction
 }
 
-// Let the defeat animation and final result be seen before any record dialog.
-func (s *playScreen) defeatPresentationFinished() bool {
-	duration := max(0, defeatTransitionDuration.Seconds()) + max(0, defeatResultHoldDuration.Seconds())
-	return s.defeatProgress >= 1 && s.defeatElapsed+1e-9 >= duration
+func (s *playScreen) waitingForDefeatInput() bool {
+	return !s.defeatContinued && s.defeatElapsed+1e-9 >= defeatPresentationDuration.Seconds()
+}
+
+func (s *playScreen) defeatPromptVisible() bool {
+	if !s.waitingForDefeatInput() {
+		return false
+	}
+	waiting := max(0, s.defeatElapsed-defeatPresentationDuration.Seconds())
+	interval := defeatPromptBlinkInterval.Seconds()
+	return math.Mod(waiting, 2*interval) < interval
+}
+
+func defeatContinuePressed() bool {
+	if len(inpututil.AppendJustPressedKeys(nil)) > 0 {
+		return true
+	}
+	for button := ebiten.MouseButton0; button <= ebiten.MouseButton4; button++ {
+		if inpututil.IsMouseButtonJustPressed(button) {
+			return true
+		}
+	}
+	return false
 }
 
 // Blend the original palette into red-only luminance. At the end, every

@@ -74,8 +74,8 @@ type recordEntryScreen struct {
 func newRecordEntry(play *playScreen, store *records.Store, entry records.Entry, rank int) *recordEntryScreen {
 	s := &recordEntryScreen{
 		play: play, store: store, entry: entry, rank: rank,
-		name:    ui.NewTextInput(image.Rect(Width/2-260, 258, Width/2+260, 308), store.LastPlayerName(), records.NameMaxRunes),
-		buttons: ui.NewButtonGroup((Width-320)/2, 360, 320, 42, 10, "Сохранить", "Пропустить"),
+		name:    ui.NewTextInput(image.Rect(Width/2-260, 258, Width/2+260, 308), "", records.NameMaxRunes),
+		buttons: ui.NewButtonGroup((Width-320)/2, 360, 320, 42, 0, "Сохранить"),
 		status:  fmt.Sprintf("Имя — до %d символов", records.NameMaxRunes),
 	}
 	if store.Problem() != nil {
@@ -88,27 +88,25 @@ func (s *recordEntryScreen) Update() action {
 	// The run and its completed defeat palette stay frozen while entering a name.
 	previous := s.name.Value()
 	s.name.Update()
-	if s.name.Value() != previous {
+	name := s.name.Value()
+	if name != previous {
 		s.status, s.failed = fmt.Sprintf("Имя — до %d символов", records.NameMaxRunes), false
 	}
-	button := s.buttons.UpdateMouse()
-	if button == 1 || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		return showMenu
-	}
-	if button != 0 && !inpututil.IsKeyJustPressed(ebiten.KeyEnter) && !inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter) {
+	if s.buttons.UpdateMouse() != 0 && !inpututil.IsKeyJustPressed(ebiten.KeyEnter) && !inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter) {
 		return noAction
 	}
-	if records.NormalizeName(s.name.Value()) == "" {
+	if records.NormalizeName(name) == "" {
 		s.status, s.failed = "Введите имя игрока.", true
 		return noAction
 	}
-	rank, err := s.store.Submit(s.name.Value(), s.entry)
+	rank, err := s.store.Submit(name, s.entry)
+	if err == records.ErrNotQualified {
+		// A recovered leaderboard can show that the result does not qualify.
+		return showRecords
+	}
 	if err != nil {
 		log.Printf("save record: %v", err)
 		s.status, s.failed = "Не удалось сохранить: "+err.Error(), true
-		if err == records.ErrNotQualified {
-			s.rank = 0
-		}
 		return noAction
 	}
 	s.savedRank = rank

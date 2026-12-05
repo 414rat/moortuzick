@@ -38,10 +38,9 @@ type playScreen struct {
 	health               int
 	survivalTime         float64
 	score                uint64 // Total maximum health of enemies killed during this session.
-	recordHandled        bool
 	nextWalkerID         uint64
 	defeatElapsed        float64
-	defeatProgress       float64
+	defeatContinued      bool
 	fieldScene           *ebiten.Image
 	scene                *ebiten.Image
 }
@@ -67,13 +66,12 @@ func newPlay(sounds *sound.Effects, options *preferences) *playScreen {
 }
 
 func (s *playScreen) Update() action {
-	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		return showMenu
-	}
 	delta := 1 / float64(ebiten.TPS())
 	if s.health == 0 {
-		s.updateDefeat(delta)
-		return noAction
+		return s.updateDefeat(delta)
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		return showMenu
 	}
 	s.survivalTime += delta
 	s.recoil.update(delta)
@@ -171,8 +169,8 @@ func (s *playScreen) Draw(dst *ebiten.Image, theme *ui.Theme) {
 		dst.DrawImage(s.scene, nil)
 		return
 	}
-	colorm.DrawImage(dst, s.scene, defeatColors(s.defeatProgress), nil)
-	theme.DrawDefeat(dst, playFieldBounds(), s.survivalTime, s.score)
+	colorm.DrawImage(dst, s.scene, defeatColors(s.defeatElapsed/defeatTransitionDuration.Seconds()), nil)
+	theme.DrawDefeat(dst, playFieldBounds(), s.survivalTime, s.score, s.defeatPromptVisible())
 }
 
 func playFieldBounds() image.Rectangle {
@@ -180,7 +178,7 @@ func playFieldBounds() image.Rectangle {
 }
 
 func (s *playScreen) spawnWalker() moortuzick {
-	walker := s.arena.spawnMoortuzick()
+	walker := s.arena.spawnMoortuzick(s.survivalTime)
 	s.nextWalkerID++
 	walker.id = s.nextWalkerID
 	return walker

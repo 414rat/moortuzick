@@ -88,7 +88,7 @@ func (t *Theme) DrawRecordPrompt(dst *ebiten.Image, rank int, entry records.Entr
 		ink = accent
 	}
 	centerText(dst, fitRecordText(status, t.small, 624), t.small, x, 331, ink)
-	centerText(dst, "Enter — сохранить · Esc — пропустить", t.small, x, 514, muted)
+	centerText(dst, "Enter — сохранить", t.small, x, 514, muted)
 }
 
 func (t *Theme) DrawRecordsHint(dst *ebiten.Image) {

@@ -28,7 +28,9 @@ func (t *Theme) DrawPlayHeader(dst *ebiten.Image, title string, healthPercent, s
 	vector.FillRect(dst, 0, 0, w, PlayHeaderHeight, color.NRGBA{R: 13, G: 21, B: 29, A: 245}, false)
 	vector.FillRect(dst, 0, PlayHeaderHeight-1, w, 1, border, false)
 	drawText(dst, title, t.hud, 24, 5, foreground)
-	drawText(dst, "Esc — меню", t.small, 24, 34, muted)
+	if healthPercent > 0 {
+		drawText(dst, "Esc — меню", t.small, 24, 34, muted)
+	}
 	t.drawHealthBar(dst, healthPercent)
 	timer := "ВРЕМЯ " + formatSurvivalTime(survivalTime)
 	timerWidth, _ := text.Measure(timer, t.hud, 0)
@@ -60,7 +62,7 @@ func (t *Theme) drawHealthBar(dst *ebiten.Image, percent float64) {
 	}
 }
 
-func (t *Theme) DrawDefeat(dst *ebiten.Image, bounds image.Rectangle, survivalTime float64, score uint64) {
+func (t *Theme) DrawDefeat(dst *ebiten.Image, bounds image.Rectangle, survivalTime float64, score uint64, showContinueHint bool) {
 	x := float64(bounds.Min.X+bounds.Max.X) / 2
 	y := float64(bounds.Min.Y+bounds.Max.Y) / 2
 	width := min(float32(bounds.Dx()-48), 520)
@@ -69,7 +71,9 @@ func (t *Theme) DrawDefeat(dst *ebiten.Image, bounds image.Rectangle, survivalTi
 	centerText(dst, "Вы проиграли!", t.title, x, y-55, color.NRGBA{R: 255, G: 48, B: 40, A: 255})
 	centerText(dst, "Продержались: "+formatSurvivalTime(survivalTime), t.caption, x, y-5, foreground)
 	centerText(dst, "Счёт: "+formatScore(score), t.hud, x, y+27, foreground)
-	centerText(dst, "Esc — главное меню", t.caption, x, y+70, color.NRGBA{R: 198, G: 58, B: 52, A: 255})
+	if showContinueHint {
+		centerText(dst, "Нажмите любую кнопку", t.caption, x, y+70, foreground)
+	}
 }
 
 func formatScore(score uint64) string {

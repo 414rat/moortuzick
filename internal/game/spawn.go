@@ -17,6 +17,7 @@ const (
 	spawnIntervalFloorMax = 350 * time.Millisecond
 
 	spawnIntervalHalfLife = 2 * time.Minute
+	spawnKindRampDuration = 4 * time.Minute
 )
 
 // spawnDirector schedules additional walkers independently of replacements

@@ -11,22 +11,20 @@ import (
 )
 
 const (
-	supplySpawnInterval   = 2500 * time.Millisecond
-	supplyFinalInterval   = 20 * time.Second
-	supplySupportDuration = 8 * time.Minute
-	supplyMedkitChance    = 0.1
-	supplyAmmoChance      = 0.2
-	supplyMaxMedkits      = 2
-	supplyMaxAmmo         = 2
-	supplyMaxHealth       = 40
-	supplyHealing         = 100
-	supplyMinFallSpeed    = 12.0
-	supplyMaxFallSpeed    = 16.0
-	supplyBodyWidth       = 18.0
-	supplyBodyHeight      = 14.0
-	supplyCanopyHeight    = 38.0 // Total height above the case center.
-	supplySway            = 5.0
-	supplySpawnMargin     = 36.0
+	supplySpawnInterval = 2500 * time.Millisecond
+	supplyMedkitChance  = 0.1
+	supplyAmmoChance    = 0.2
+	supplyMaxMedkits    = 2
+	supplyMaxAmmo       = 2
+	supplyMaxHealth     = 40
+	supplyHealing       = 100
+	supplyMinFallSpeed  = 12.0
+	supplyMaxFallSpeed  = 16.0
+	supplyBodyWidth     = 18.0
+	supplyBodyHeight    = 14.0
+	supplyCanopyHeight  = 38.0 // Total height above the case center.
+	supplySway          = 5.0
+	supplySpawnMargin   = 36.0
 )
 
 type supplyKind uint8
@@ -77,32 +75,19 @@ func (s *playScreen) updateSupplies(delta float64) {
 	}
 	clear(s.supplies[len(remaining):])
 	s.supplies = remaining
-	availability := supplyAvailability(s.survivalTime)
-	if availability <= 0 {
-		return
-	}
 	s.supplySpawnRemaining -= delta
 	if s.supplySpawnRemaining > 0 {
 		return
 	}
 	// Missed checks never build up into a burst after the active-object cap.
-	start, finish := supplySpawnInterval.Seconds(), supplyFinalInterval.Seconds()
-	s.supplySpawnRemaining = start + (finish-start)*(1-availability)
-	if medkits < supplyMaxMedkits && rand.Float64() < supplyMedkitChance*availability {
+	s.supplySpawnRemaining = supplySpawnInterval.Seconds()
+	if medkits < supplyMaxMedkits && rand.Float64() < supplyMedkitChance {
 		s.supplies = append(s.supplies, newSupply(supplyMedkit))
 	}
-	if ammo < supplyMaxAmmo && rand.Float64() < supplyAmmoChance*availability {
+	if ammo < supplyMaxAmmo && rand.Float64() < supplyAmmoChance {
 		kind := supplyShotgunAmmo + supplyKind(rand.IntN(int(weapon.Count)))
 		s.supplies = append(s.supplies, newSupply(kind))
 	}
-}
-
-// Limited support makes total available ammunition and healing finite.
-func supplyAvailability(elapsed float64) float64 {
-	if supplySupportDuration <= 0 {
-		return 0
-	}
-	return max(0, 1-max(0, elapsed)/supplySupportDuration.Seconds())
 }
 
 func (kit *supply) contains(point bodyPoint) bool {

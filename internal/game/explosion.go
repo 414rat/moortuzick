@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	// A radius of one nominal brute height gives a diameter of two brute heights.
-	bazookaExplosionRadius = bruteStandingHeight
+	// A radius of one and a half brute heights keeps damage high across groups.
+	bazookaExplosionRadius = 1.5 * bruteStandingHeight
 	// Flames within one ordinary height have at least a 99% extinguish chance.
 	bazookaExtinguishCoreRadius = moortuzickStandingHeight
 	bazookaExtinguishCoreChance = 0.99

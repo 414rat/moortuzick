@@ -51,15 +51,18 @@ type moortuzick struct {
 	nextBurnVoice float64 // Earliest next reaction attempt, in active session seconds.
 }
 
-func (a *arena) spawnMoortuzick() moortuzick {
+func (a *arena) spawnMoortuzick(elapsed float64) moortuzick {
 	platform := a.platforms[rand.IntN(len(a.platforms))]
 	kind := ordinaryMoortuzick
+	progress := min(1, max(0, elapsed)/spawnKindRampDuration.Seconds())
+	runnerChance := runnerSpawnChanceStartPercent + (runnerSpawnChanceFinalPercent-runnerSpawnChanceStartPercent)*progress
+	bruteChance := bruteSpawnChanceStartPercent + (bruteSpawnChanceFinalPercent-bruteSpawnChanceStartPercent)*progress
 	// Use one roll so each special type keeps its full configured probability.
 	roll := rand.Float64() * 100
 	switch {
-	case roll < runnerSpawnChancePercent:
+	case roll < runnerChance:
 		kind = runnerMoortuzick
-	case roll < runnerSpawnChancePercent+bruteSpawnChancePercent:
+	case roll < runnerChance+bruteChance:
 		kind = bruteMoortuzick
 	}
 	speed := moortuzickMinSpeed + rand.Float64()*(moortuzickMaxSpeed-moortuzickMinSpeed)

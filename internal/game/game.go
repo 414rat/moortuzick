@@ -30,6 +30,7 @@ const (
 	resumeGame
 	showSettings
 	showRecords
+	continueAfterDefeat
 	recordSaved
 	toggleFullscreen
 	toggleSound
@@ -88,22 +89,7 @@ func (g *Game) Update() error {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	}
 
-	requested := g.screen.Update()
-	if play, ok := g.screen.(*playScreen); ok && play.health == 0 &&
-		!play.recordHandled && play.defeatPresentationFinished() {
-		play.recordHandled = true
-		entry := records.Entry{Score: play.score, SurvivalSeconds: uint64(max(0, play.survivalTime) + 1e-6), PlayedAt: time.Now().UTC()}
-		g.records.Reload()
-		rank := g.records.Rank(entry)
-		if g.records.Problem() != nil {
-			rank = 0
-		}
-		if rank <= records.Limit {
-			g.screen = newRecordEntry(play, g.records, entry, rank)
-			requested = noAction
-		}
-	}
-	switch requested {
+	switch g.screen.Update() {
 	case showMenu:
 		g.screen = newMenu(g.canResume())
 	case startGame:
@@ -117,6 +103,19 @@ func (g *Game) Update() error {
 		g.screen = newSettings(&g.preferences)
 	case showRecords:
 		g.screen = newRecords(g.records, 0)
+	case continueAfterDefeat:
+		if play, ok := g.screen.(*playScreen); ok {
+			entry := records.Entry{Score: play.score, SurvivalSeconds: uint64(max(0, play.survivalTime) + 1e-6), PlayedAt: time.Now().UTC()}
+			rank := 0
+			if err := g.records.Reload(); err == nil {
+				rank = g.records.Rank(entry)
+			}
+			if rank <= records.Limit {
+				g.screen = newRecordEntry(play, g.records, entry, rank)
+			} else {
+				g.screen = newMenu(false)
+			}
+		}
 	case recordSaved:
 		if entry, ok := g.screen.(*recordEntryScreen); ok {
 			g.screen = newRecords(g.records, entry.savedRank)

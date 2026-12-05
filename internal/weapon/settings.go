@@ -9,10 +9,10 @@ const (
 	FlamethrowerReloadDuration = 50 * time.Millisecond
 
 	// Damage accounts for the full health variation: ordinary 180–220 HP,
-	// brute 450–550 HP. Two full MG hits cover an ordinary, five cover a brute.
+	// brute 675–825 HP. A direct bazooka blast covers even the toughest brute.
 	ShotgunDamage      = 550
 	MachineGunDamage   = 110
-	BazookaDamage      = 700
+	BazookaDamage      = 900
 	FlamethrowerDamage = 12 // Damage per burn pulse from one flame.
 
 	FlamethrowerBurnDuration = 8 * time.Second

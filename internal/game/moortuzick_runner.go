@@ -5,12 +5,13 @@ import "math"
 // Runner settings. Geometry changes preserve bone lengths throughout the gait;
 // thickness is controlled separately so longer limbs remain visibly thin.
 const (
-	runnerSpawnChancePercent  = 30
-	runnerSpeedMultiplier     = 2.0
-	runnerHeightMultiplier    = 1.14 // Compensates the lean to match ordinary visible height.
-	runnerBodyWidthMultiplier = 0.5
-	runnerLimbWidthMultiplier = 0.6
-	runnerHeadSizeMultiplier  = 0.9
+	runnerSpawnChanceStartPercent = 5
+	runnerSpawnChanceFinalPercent = 30
+	runnerSpeedMultiplier         = 2.4
+	runnerHeightMultiplier        = 1.14 // Compensates the lean to match ordinary visible height.
+	runnerBodyWidthMultiplier     = 0.5
+	runnerLimbWidthMultiplier     = 0.6
+	runnerHeadSizeMultiplier      = 0.9
 
 	runnerBaseDamage             = 35
 	runnerDamageVariationPercent = 10

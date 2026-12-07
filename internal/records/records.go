@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
+
+	"moortuzick/internal/storage"
 )
 
 const (
@@ -37,12 +38,11 @@ type savedData struct {
 }
 
 type Store struct {
-	path    string
 	data    savedData
 	problem error
 }
 
-// Open only reads existing data. The directory is created on the first save.
+// Open only reads existing data. Storage is created on the first save.
 func Open() *Store {
 	s := &Store{}
 	s.Reload()
@@ -55,15 +55,8 @@ func (s *Store) Reload() error {
 }
 
 func (s *Store) load() error {
-	if s.path == "" {
-		directory, err := os.UserConfigDir()
-		if err != nil {
-			return fmt.Errorf("папка настроек пользователя: %w", err)
-		}
-		s.path = filepath.Join(directory, "Moortuzick", "records.json")
-	}
-	encoded, err := os.ReadFile(s.path)
-	if errors.Is(err, os.ErrNotExist) {
+	encoded, err := storage.Read("records.json")
+	if errors.Is(err, fs.ErrNotExist) {
 		s.data = savedData{Version: fileVersion}
 		return nil
 	}
@@ -77,7 +70,7 @@ func (s *Store) load() error {
 	switch data.Version {
 	case 1:
 		// Preserve previous scoring systems separately from damage-weighted kills.
-		// The migration reaches disk only with the next saved run.
+		// The migration is persisted only with the next saved run.
 		data.LegacyDamageEntries = data.Entries
 		data.Entries = nil
 	case 2:
@@ -157,25 +150,7 @@ func (s *Store) write(data savedData) error {
 	if err != nil {
 		return err
 	}
-	directory := filepath.Dir(s.path)
-	if err := os.MkdirAll(directory, 0700); err != nil {
-		return fmt.Errorf("создание папки рекордов: %w", err)
-	}
-	file, err := os.CreateTemp(directory, "records-*.tmp")
-	if err != nil {
-		return fmt.Errorf("создание файла рекордов: %w", err)
-	}
-	defer os.Remove(file.Name())
-	if _, err = file.Write(append(encoded, '\n')); err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return fmt.Errorf("запись рекордов: %w", err)
-	}
-	if err := os.Rename(file.Name(), s.path); err != nil {
+	if err := storage.Write("records.json", append(encoded, '\n')); err != nil {
 		return fmt.Errorf("сохранение рекордов: %w", err)
 	}
 	return nil

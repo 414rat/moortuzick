@@ -3,6 +3,7 @@ package game
 import (
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"moortuzick/internal/platform"
 	"moortuzick/internal/ui"
 	"moortuzick/internal/version"
 )
@@ -22,7 +23,9 @@ func newMenu(canResume bool) *menuScreen {
 		{label: "Новая игра", action: startGame},
 		{label: "Рекорды", action: showRecords},
 		{label: "Настройки", action: showSettings},
-		{label: "Выход", action: quitGame},
+	}
+	if !platform.Browser {
+		items = append(items, menuItem{label: "Выход", action: quitGame})
 	}
 	y, height, gap := 250, 44, 8
 	if canResume {

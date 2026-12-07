@@ -9,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
 	"moortuzick/internal/assets"
+	"moortuzick/internal/platform"
 	"moortuzick/internal/records"
 	"moortuzick/internal/sound"
 	"moortuzick/internal/ui"
@@ -85,7 +86,7 @@ func (g *Game) canResume() bool {
 
 func (g *Game) Update() error {
 	ebiten.SetCursorShape(ebiten.CursorShapeDefault)
-	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
+	if !platform.Browser && inpututil.IsKeyJustPressed(ebiten.KeyF11) {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	}
 
@@ -185,6 +186,7 @@ func (g *Game) updateCursor() {
 func (g *Game) Draw(dst *ebiten.Image) {
 	g.theme.DrawBackground(dst)
 	g.screen.Draw(dst, g.theme)
+	platform.FrameReady()
 }
 
 func (g *Game) Layout(_, _ int) (int, int) {

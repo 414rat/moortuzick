@@ -85,6 +85,9 @@ func newRecordEntry(play *playScreen, store *records.Store, entry records.Entry,
 }
 
 func (s *recordEntryScreen) Update() action {
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		return showMenu
+	}
 	// The run and its completed defeat palette stay frozen while entering a name.
 	previous := s.name.Value()
 	s.name.Update()

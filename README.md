@@ -236,6 +236,30 @@ web-меню отсутствует: игру закрывают вместе с
 
 Подробнее — в [документации Ebitengine по WebAssembly](https://ebitengine.org/en/documents/webassembly.html).
 
+### Автоматическая публикация на GitHub Pages
+
+Workflow [Publish web version](.github/workflows/deploy-web.yml) после каждого
+push в `main` собирает web-версию скриптом `scripts/build-web.ps1` и публикует
+содержимое `dist/web/` на GitHub Pages. Сборка выполняется на GitHub; игру workflow
+не запускает. Авторизация публикации использует штатный `GITHUB_TOKEN`.
+
+Для первой публикации:
+
+1. В [Settings → Pages](https://github.com/414rat/moortuzick/settings/pages)
+   выберите **Build and deployment → Source → GitHub Actions**.
+2. Отправьте изменения в `main` через `sh scripts/push.sh`.
+3. Дождитесь успешного выполнения **Publish web version** во вкладке
+   [Actions](https://github.com/414rat/moortuzick/actions/workflows/deploy-web.yml).
+   Если push был сделан до включения Pages, запустите **Run workflow** для `main`.
+
+Адрес игры: **https://414rat.github.io/moortuzick/**.
+Следующие push в `main` автоматически обновляют сайт. Ручной запуск также
+доступен через **Actions → Publish web version → Run workflow → main**;
+публикация разрешена только из `main`.
+
+В сборку попадает версия из отправленного `internal/version/VERSION`.
+Workflow не меняет версию: перед push её увеличивает `scripts/push.sh`.
+
 ## Версия приложения и билды
 
 Внизу главного меню отображается версия, например **0.1.0 · билд 1**.
@@ -1139,6 +1163,7 @@ Esc пропускает сохранение результата и возвр
 │       ├── settings.go       # Индивидуальные настройки видов оружия
 │       └── firing.go         # Выстрелы и независимая перезарядка
 ├── .githooks/pre-push        # Проверка увеличения билда отправляемой ветки
+├── .github/workflows/       # Автоматическая сборка и публикация web-версии
 ├── web/                     # Страница игры, iframe и загрузчик WASM
 ├── scripts/                 # Web-сборка, публикация, хук и проверки версий
 ├── .gitattributes            # LF для Git-хуков и shell-скриптов
